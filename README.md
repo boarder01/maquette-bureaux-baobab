@@ -8,6 +8,9 @@ Maquette 3D interactive des bureaux de l'étage (Baobab Energy · Gecko Échafau
 - Couleur de la moquette (unie ou en dalles 50 × 50), couleur de chaque mur, des cloisons et du plafond mansardé.
 - Finitions du mobilier : plateaux en bois ou en couleur unie, piétements, sièges, comptoir, rangements, canapé, cuisine.
 - Verre polarisant de la salle de conférence commutable transparent / opaque.
+- Mode « Aménager » : déplacer, tourner, dupliquer, supprimer ou ajouter des meubles, avec annulation.
+- Variantes d'aménagement : enregistrer plusieurs dispositions sous un nom, les afficher, les remplacer ou les supprimer (stockées dans le navigateur).
+- Bouton « Copier la configuration » : un lien qui rouvre le site avec les mêmes meubles et les mêmes couleurs.
 
 ## Dimensions retenues
 
