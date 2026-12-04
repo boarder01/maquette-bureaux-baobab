@@ -53,6 +53,10 @@ button,input{font:inherit;color:inherit}
 .editbar button{font:500 14px/1 var(--body);background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;white-space:nowrap}
 .editbar button:hover{border-color:var(--accent)}
 .editbar .danger{color:var(--danger)}
+#ed-selbtns{display:contents}
+#ed-selbtns[hidden],#ed-paste[hidden]{display:none}
+#marquee{position:absolute;z-index:2;pointer-events:none;border:1px solid var(--accent);background:rgba(79,145,205,.16)}
+#marquee[hidden]{display:none}
 .hud-hint{left:16px;right:16px;bottom:12px;margin:0;font-size:12.5px;color:var(--muted)}
 .hud-hint span{display:inline-block;background:var(--hud);border-radius:8px;padding:5px 9px}
 #fail{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
@@ -63,6 +67,7 @@ button,input{font:inherit;color:inherit}
 <main id="stage">
   <canvas id="c" tabindex="0" aria-label="Maquette 3D des bureaux. Glisser pour tourner, molette pour zoomer."></canvas>
   <div id="labels" aria-hidden="true"></div>
+  <div id="marquee" hidden></div>
   <div class="hud hud-top">
     <div class="title">
       <h1>Bureaux à l'étage</h1>
@@ -79,11 +84,15 @@ button,input{font:inherit;color:inherit}
     <div class="hud-edit" id="editbar" hidden>
       <div class="editbar">
         <b id="edit-name"></b>
-        <button type="button" id="ed-rotl" aria-label="Tourner de 15 degrés vers la gauche">↺ 15°</button>
-        <button type="button" id="ed-rotr" aria-label="Tourner de 15 degrés vers la droite">↻ 15°</button>
-        <button type="button" id="ed-rot90" aria-label="Tourner d'un quart de tour">90°</button>
-        <button type="button" id="ed-dup">Dupliquer</button>
-        <button type="button" id="ed-del" class="danger">Supprimer</button>
+        <span id="ed-selbtns">
+          <button type="button" id="ed-rotl" aria-label="Tourner de 15 degrés vers la gauche">↺ 15°</button>
+          <button type="button" id="ed-rotr" aria-label="Tourner de 15 degrés vers la droite">↻ 15°</button>
+          <button type="button" id="ed-rot90" aria-label="Tourner d'un quart de tour">90°</button>
+          <button type="button" id="ed-copy">Copier</button>
+          <button type="button" id="ed-dup">Dupliquer</button>
+          <button type="button" id="ed-del" class="danger">Supprimer</button>
+        </span>
+        <button type="button" id="ed-paste" hidden>Coller</button>
       </div>
     </div>
   </div>
@@ -137,6 +146,19 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:0}
 .catgrp[open]>summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 .catgrp>.chips{padding:1px 9px 10px}
 .catgrp .chips button{padding:6px 9px;font-size:13px}
+.budlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.budlist:empty{display:none}
+.budlist li{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:6px}
+.bq{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bn{overflow-wrap:anywhere}
+.bn small{display:block;color:var(--muted);font-size:12px}
+.bp{font-variant-numeric:tabular-nums;white-space:nowrap}
+.budtotal{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:600}
+.budtotal[hidden]{display:none}
+.budtotal strong{font:600 18px/1.2 var(--display);font-variant-numeric:tabular-nums}
+.keys{list-style:none;margin:0;padding:0 10px 10px 11px;display:grid;gap:5px;font-size:13px;color:var(--muted)}
+.keys b{color:var(--ink);font-weight:600}
+.keys-note{margin:0;padding:0 10px 7px 11px;font-size:13px;color:var(--muted)}
 .cat{margin:5px 0 -1px;font:600 12px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .varnew{display:flex;gap:6px}
 .varnew input{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
@@ -178,6 +200,9 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:0}
     <summary>Mobilier</summary>
     <div class="grp-body">
       <button type="button" class="btn" id="edit-toggle" aria-pressed="false">Déplacer ou supprimer des meubles</button>
+      <details class="catgrp"><summary>Sélection multiple et raccourcis<span class="cnt"></span></summary>
+        <p class="keys-note">Plusieurs meubles sélectionnés se déplacent, se tournent, se copient et se suppriment d'un bloc.</p>
+        <ul class="keys" id="keys-list"></ul></details>
       <p class="sub">Ajouter un meuble au centre de la vue</p>
       <div class="catalog" id="catalog"></div>
       <div class="chips">
@@ -196,6 +221,18 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:0}
         <button type="button" class="btn" id="cfg-apply">Appliquer</button>
       </div>
       <p id="cfg-msg" class="status" role="status"></p>
+    </div>
+  </details>
+  <details class="grp" open>
+    <summary>Budget IKEA</summary>
+    <div class="grp-body">
+      <p class="sub" id="bud-empty">Aucun meuble IKEA dans l'aménagement pour l'instant. Le total se calcule dès que vous en ajoutez depuis « IKEA · bureau et coworking ».</p>
+      <ul class="budlist" id="bud-list"></ul>
+      <div class="budtotal" id="bud-total" hidden><span id="bud-count"></span><strong id="bud-sum"></strong></div>
+      <p class="status" id="bud-miss" hidden></p>
+      <div class="chips"><button type="button" id="bud-copy" disabled>Copier la liste</button></div>
+      <p class="sub">Prix TTC relevés sur ikea.com/ch le 4 décembre 2026, hors promotions, livraison et montage. Chaque prix vaut pour la finition indiquée ; une autre finition peut coûter plus ou moins.</p>
+      <p id="bud-msg" class="status" role="status"></p>
     </div>
   </details>
   <details class="grp" open>
@@ -615,7 +652,8 @@ function confTurnItems(fromRot){
 }
 
 /* ================= Cloisons (reconstruites selon la hauteur de coupe) ================= */
-let mode='orbit', edit=false, drag=null, selId=null;
+let mode='orbit', edit=false, drag=null, marq=null, clip=[], clipN=0;
+const sel=new Set();
 const effCut=()=>(mode==='walk'||state.cut>=2.65)?null:state.cut;
 function buildPartitions(){
   clearGroup(gPart);
@@ -1026,8 +1064,8 @@ function ikRoundCoffee(g){   /* table basse ronde de 70 cm */
 {
   const cm=v=>Math.round(v*100),wxd=s=>cm(s[0])+'×'+cm(s[1]),kk=s=>''+Math.round(s[0]*10)+Math.round(s[1]*10);
   let add=ikGroup('Bureaux');
-  [[1.2,0.6],[1.2,0.8],[1.4,0.8],[1.6,0.8]].forEach(s=>add('ikMzD'+kk(s),'MITTZON bureau '+wxd(s),'MITTZON '+wxd(s),[s[0],s[1],0.74],g=>ikDesk(g,s[0],s[1],{legs:'four'})));
-  [[1.2,0.8],[1.4,0.8],[1.6,0.8]].forEach(s=>add('ikMzS'+kk(s),'MITTZON bureau assis/debout '+wxd(s),'MITTZON assis/debout '+wxd(s),[s[0],s[1],0],g=>ikDesk(g,s[0],s[1],{ss:true})));
+  [[1.2,0.6],[1.2,0.8],[1.4,0.6],[1.4,0.8],[1.6,0.8]].forEach(s=>add('ikMzD'+kk(s),'MITTZON bureau '+wxd(s),'MITTZON '+wxd(s),[s[0],s[1],0.74],g=>ikDesk(g,s[0],s[1],{legs:'four'})));
+  [[1.2,0.6],[1.2,0.8],[1.4,0.6],[1.4,0.8],[1.6,0.8]].forEach(s=>add('ikMzS'+kk(s),'MITTZON bureau assis/debout '+wxd(s),'MITTZON assis/debout '+wxd(s),[s[0],s[1],0],g=>ikDesk(g,s[0],s[1],{ss:true})));
   [[1.2,0.7],[1.6,0.8]].forEach(s=>{
     add('ikTrD'+kk(s),'TROTTEN bureau '+wxd(s),'TROTTEN '+wxd(s),[s[0],s[1],0.74],g=>ikDesk(g,s[0],s[1],{legs:'loop'}));
     add('ikTrS'+kk(s),'TROTTEN bureau assis/debout '+wxd(s),'TROTTEN assis/debout '+wxd(s),[s[0],s[1],0],g=>ikDesk(g,s[0],s[1],{ss:true}));});
@@ -1086,6 +1124,51 @@ function ikRoundCoffee(g){   /* table basse ronde de 70 cm */
   add('ikLh3','LILLEHEM canapé 3 places 224×76','LILLEHEM canapé 3 places',[2.24,0.76,0.73],g=>ikLounge(g,3,true,true));
   add('ikBorg','BORGEBY table basse Ø70','BORGEBY table basse Ø70',[0.7,0.7,0.42],g=>ikRoundCoffee(g));
 }
+
+/* ================= Budget IKEA : total des meubles IKEA présents dans l'aménagement =================
+   Prix TTC en CHF relevés sur ikea.com/ch le 4 décembre 2026, hors promotions : [prix, finition ou version à ce prix].
+   null : prix non relevé (taille ou modèle sans prix affiché), le meuble n'entre pas dans le total. */
+const IKEA_PRICE={
+  ikMzD126:[189,'blanc'],ikMzD128:[209,'blanc'],ikMzD146:null,ikMzD148:[279,'plaqué noyer/noir'],ikMzD168:[299,'plaqué noyer/noir'],
+  ikMzS126:null,ikMzS128:[399,'blanc'],ikMzS146:[439,'plaqué chêne/blanc'],ikMzS148:[449,'blanc'],ikMzS168:[469,'blanc'],
+  ikTrD127:[99.95,'blanc'],ikTrS127:[199,'blanc'],ikTrD168:[169,'blanc'],ikTrS168:[269,'blanc'],
+  ikIdD127:[299,'brun/gris foncé'],ikIdS127:[599,'brun/gris foncé'],ikIdD168:[349,'brun/gris foncé'],ikIdS168:[649,'brun/gris foncé'],
+  ikMzC68:[189,'plaqué chêne/noir'],ikMzC108:[279,'blanc'],ikMzC68h:[199,'blanc'],ikMzC108h:[309,'blanc'],ikMzCr:[249,'plaqué noyer/noir'],ikMzFold:[269,''],ikMzLap:[199,''],
+  ikJarv:[249,'Gunnared gris foncé'],ikMarkus:[199,'Vissle gris foncé, taille moyenne'],ikHatte:[249,'Gunnared beige/blanc'],ikFlint:[99.95,'beige'],
+  ikLang:[219,'Gunnared beige/blanc'],ikLangA:[249,'Gunnared beige/blanc'],ikFjall:[249,'chêne blanchi/Gunnared beige'],ikToss:[219,'Gunnared beige/blanc'],
+  ikLakt:[69.95,'plaqué bouleau/blanc'],ikLid:[129,'Gunnared beige'],ikTroll:[169,'Glose noir'],
+  ikTrPed:[99.95,'blanc'],ikGaPed:[199,'blanc'],ikIdPed:[199,'gris foncé'],ikTrSl75:[179,'blanc'],ikTrSl110:[199,'blanc'],ikTrSl180:[299,'blanc'],
+  ikTrCab110:[169,'blanc'],ikTrCab173:[279,'blanc'],ikGaCab:[249,'blanc'],ikGaSl:[699,'blanc'],ikGaShelf:[179,'blanc'],ikGaDraw:[599,'plaqué frêne teinté noir'],
+  ikGaFile:[349,'blanc'],ikIdCab:[399,'vert foncé'],ikIdTall:[329,'gris foncé'],ikBekant:[299,'maille/noir'],
+  ikMzScr70:[199,'Gunnared beige'],ikMzScr90:[229,'Gunnared beige'],ikMzDs90:[129,'Gunnared beige'],ikMzDs165:[179,'Gunnared beige'],
+  ikMzFra:[269,'Gunnared beige/blanc'],ikMzFrw:[369,'Gunnared beige/blanc'],ikMzFrs:[179,'blanc'],ikMzFrr:[129,'blanc'],ikMzBooth:[499,'beige/blanc'],ikEilif:null,
+  ikLhSeat:[234,'Gunnared gris foncé, pieds bois'],ikLhChair:[349,'Vissle beige, pieds bois'],ikLh2:[499,'Vissle beige, pieds bois'],ikLh3:[833,'Gunnared gris foncé, pieds bois'],ikBorg:[129,'noir']};
+const chf=v=>{const s=v.toFixed(2).split('.');return s[0].replace(/\B(?=(\d{3})+(?!\d))/g,'’')+'.'+s[1];};
+function budgetRows(){
+  const by={};items.forEach(it=>{if(Object.prototype.hasOwnProperty.call(IKEA_PRICE,it.t))by[it.t]=(by[it.t]||0)+1;});
+  return [].concat(...IKEA_CAT.map(c=>c.keys)).filter(k=>by[k]).map(k=>{const p=IKEA_PRICE[k];
+    return{n:by[k],name:TYPES[k].name.replace(/^IKEA /,''),unit:p?p[0]:null,fin:p?p[1]:'',sum:p?p[0]*by[k]:null};});
+}
+function budgetTotals(rows){let total=0,miss=0,count=0;rows.forEach(r=>{count+=r.n;if(r.sum!=null)total+=r.sum;else miss+=r.n;});return{total:total,miss:miss,count:count};}
+const budgetMiss=n=>n>1?n+' meubles sans prix relevé ne sont pas comptés dans le total.':'1 meuble sans prix relevé n\'est pas compté dans le total.';
+function updateBudget(){
+  const rows=budgetRows(),t=budgetTotals(rows),ul=$('#bud-list');ul.textContent='';
+  rows.forEach(r=>{const li=document.createElement('li'),q=document.createElement('span'),n=document.createElement('span'),sm=document.createElement('small'),p=document.createElement('span');
+    q.className='bq';q.textContent=r.n+' ×';n.className='bn';n.textContent=r.name;
+    sm.textContent=r.unit!=null?(r.fin?r.fin+' · ':'')+chf(r.unit)+' pièce':'prix non relevé';n.appendChild(sm);
+    p.className='bp';p.textContent=r.sum!=null?chf(r.sum):'—';li.appendChild(q);li.appendChild(n);li.appendChild(p);ul.appendChild(li);});
+  $('#bud-empty').hidden=rows.length>0;$('#bud-total').hidden=!rows.length;$('#bud-copy').disabled=!rows.length;
+  $('#bud-count').textContent=t.count+(t.count>1?' meubles IKEA':' meuble IKEA');$('#bud-sum').textContent='CHF '+chf(t.total);
+  $('#bud-miss').hidden=!t.miss;$('#bud-miss').textContent=t.miss?budgetMiss(t.miss):'';$('#bud-msg').textContent='';
+}
+$('#bud-copy').addEventListener('click',()=>{
+  const rows=budgetRows(),t=budgetTotals(rows);
+  const lines=rows.map(r=>r.n+' × '+r.name+(r.fin?' ('+r.fin+')':'')+' : '+(r.unit!=null?chf(r.unit)+(r.n>1?' pièce, soit '+chf(r.sum):''):'prix non relevé'));
+  const txt='Bureaux à l\'étage, meubles IKEA\n'+lines.join('\n')+'\nTotal : CHF '+chf(t.total)+' pour '+t.count+(t.count>1?' meubles':' meuble')+(t.miss?'\n'+budgetMiss(t.miss):'')
+    +'\nPrix TTC relevés sur ikea.com/ch le 4 décembre 2026, hors promotions, livraison et montage.';
+  const done=ok=>{$('#bud-msg').textContent=ok?'Liste copiée.':'La copie automatique n\'a pas fonctionné : sélectionnez la liste ci-dessus pour la copier.';};
+  try{navigator.clipboard.writeText(txt).then(()=>done(true),()=>done(false));}catch(e){done(false);}
+});
 
 /* ================= Agencements fixes : cuisine et sanitaires ================= */
 (function fixtures(){
@@ -1167,8 +1250,12 @@ const ptrs=new Map();let down=null,pinch=null;
 canvas.addEventListener('pointerdown',e=>{try{canvas.setPointerCapture(e.pointerId);}catch(x){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   down=ptrs.size===1?{t:performance.now(),moved:0,btn:e.button,mod:e.shiftKey||e.ctrlKey||e.metaKey}:null;pinch=null;
   if(drag&&drag.moved)saveItems();drag=null;
-  if(edit&&mode!=='walk'&&down&&down.btn===0&&!down.mod&&!cam.fly){const h=pickItem(e);if(h){const it=byId(h.id);select(h.id);drag={id:h.id,y:h.point.y,ox:it.x-h.point.x,oz:it.z-h.point.z,pre:snapItems(),moved:false};}}});
+  marqEnd(false);
+  if(edit&&mode!=='walk'&&down&&down.btn===0&&!cam.fly){
+    if(e.shiftKey)marq={x:e.clientX,y:e.clientY};
+    else if(!down.mod){const h=pickItem(e);if(h){if(!sel.has(h.id))setSel([h.id]);startDrag(h);}}}});
 canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;if(cam.fly)return;
+  if(marq&&ptrs.size===1){if(down)down.moved+=Math.abs(dx)+Math.abs(dy);marqMove(e);return;}
   if(drag&&ptrs.size===1){if(down)down.moved+=Math.abs(dx)+Math.abs(dy);if(!down||down.moved>=5)dragTo(e);return;}
   if(ptrs.size===1){if(down)down.moved+=Math.abs(dx)+Math.abs(dy);
     if(mode==='walk'){cam.wg.yaw-=dx*0.0045;cam.wg.pitch=clamp(cam.wg.pitch+dy*0.0035,-1.1,1.1);}
@@ -1179,6 +1266,7 @@ canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)re
     pinch={dist:dist,mx:mx,my:my};}
   invalidate();});
 const endPtr=e=>{const was=ptrs.has(e.pointerId);ptrs.delete(e.pointerId);pinch=null;
+  if(marq)marqEnd(was&&e.type==='pointerup'&&down&&down.moved>=7,e);
   if(was&&e.type==='pointerup'&&down&&down.moved<7&&performance.now()-down.t<600&&down.btn===0)pick(e);
   if(drag&&drag.moved)saveItems();drag=null;down=null;};
 canvas.addEventListener('pointerup',endPtr);canvas.addEventListener('pointercancel',endPtr);
@@ -1210,7 +1298,7 @@ function stepCamera(dt){
 const ray=new T.Raycaster(), ndc=new T.Vector2();
 const shown=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true;};
 function pick(e){
-  if(edit&&mode!=='walk'){const hi=pickItem(e);select(hi?hi.id:null);return;}
+  if(edit&&mode!=='walk'){const hi=pickItem(e);if(e.shiftKey||e.ctrlKey||e.metaKey){if(hi)toggleSel(hi.id);}else setSel(hi?[hi.id]:[]);return;}
   ptrRay(e);
   const hits=ray.intersectObjects(scene.children,true);
   for(let i=0;i<hits.length;i++){const h=hits[i];if(!shown(h.object))continue;let m=h.object.material;if(Array.isArray(m))m=m[h.face?h.face.materialIndex:0];
@@ -1266,7 +1354,7 @@ try{items=cleanItems(JSON.parse(localStorage.getItem(ITEM_STORE)||'null'));
   if(!items){const v1=cleanItems(JSON.parse(localStorage.getItem(ITEM_STORE_V1)||'null'));if(v1)items=migrateV2(migrateV1(v1));}}catch(e){}
 if(!items)items=defaultItems();
 let nextId=maxId()+1;
-const saveItems=()=>{try{localStorage.setItem(ITEM_STORE,JSON.stringify(items));}catch(e){}};
+const saveItems=()=>{try{localStorage.setItem(ITEM_STORE,JSON.stringify(items));}catch(e){}updateBudget();};
 const itemObj=new Map(), byId=id=>items.filter(i=>i.id===id)[0];
 const selMat=new T.LineBasicMaterial({color:0xff8a1f,depthTest:false,transparent:true});
 const dragPlane=new T.Plane(new T.Vector3(0,1,0),0), dragPt=new T.Vector3();
@@ -1276,10 +1364,10 @@ function buildItem(it){
   q.updateMatrixWorld(true);const b=new T.Box3().setFromObject(q);g.userData.lb=b;
   const sz=b.getSize(new T.Vector3()),ct=b.getCenter(new T.Vector3());
   const line=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(sz.x+0.06,sz.y+0.03,sz.z+0.06)),selMat);
-  line.position.set(ct.x,ct.y+0.015,ct.z);line.renderOrder=999;line.visible=it.id===selId;line.raycast=function(){};g.userData.sel=line;g.add(line);
+  line.position.set(ct.x,ct.y+0.015,ct.z);line.renderOrder=999;line.visible=sel.has(it.id);line.raycast=function(){};g.userData.sel=line;g.add(line);
   g.position.set(it.x,0,it.z);g.rotation.y=it.r*Math.PI/180;gItems.add(g);itemObj.set(it.id,g);return g;
 }
-function rebuildItems(){clearGroup(gItems);itemObj.clear();items.forEach(buildItem);applyExtras();updateEditBar();invalidate();}
+function rebuildItems(){clearGroup(gItems);itemObj.clear();items.forEach(buildItem);applyExtras();updateEditBar();updateBudget();invalidate();}
 function clampItem(it){
   const g=itemObj.get(it.id);if(!g)return;const b=g.userData.lb,a=it.r*Math.PI/180,c=Math.cos(a),s=Math.sin(a);let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
   [[b.min.x,b.min.z],[b.max.x,b.min.z],[b.max.x,b.max.z],[b.min.x,b.max.z]].forEach(p=>{const wx=it.x+p[0]*c+p[1]*s,wz=it.z-p[0]*s+p[1]*c;x0=Math.min(x0,wx);x1=Math.max(x1,wx);z0=Math.min(z0,wz);z1=Math.max(z1,wz);});
@@ -1293,25 +1381,58 @@ function pickItem(e){
   for(let i=0;i<hits.length;i++){const h=hits[i];if(!shown(h.object))continue;let o=h.object;while(o&&o.userData.itemId===undefined)o=o.parent;if(o)return{id:o.userData.itemId,point:h.point};}
   return null;
 }
+/* déplace plusieurs meubles d'un bloc : si l'un d'eux bute contre un mur, tout le groupe est retenu de la même distance */
+function moveGroup(ids,target){
+  const list=ids.map(byId).filter(Boolean);let cx=0,cz=0;
+  list.forEach(it=>{const t=target(it.id);it.x=t[0];it.z=t[1];clampItem(it);const ex=it.x-t[0],ez=it.z-t[1];if(Math.abs(ex)>Math.abs(cx))cx=ex;if(Math.abs(ez)>Math.abs(cz))cz=ez;it.x=t[0];it.z=t[1];});
+  list.forEach(it=>{it.x=Math.round((it.x+cx)*1000)/1000;it.z=Math.round((it.z+cz)*1000)/1000;placeItem(it);});
+}
+function startDrag(h){
+  const st=new Map();sel.forEach(id=>{const it=byId(id);if(it)st.set(id,[it.x,it.z]);});
+  drag={id:h.id,ids:Array.from(st.keys()),st:st,y:h.point.y,px:h.point.x,pz:h.point.z,dx:0,dz:0,pre:snapItems(),moved:false};
+}
 function dragTo(e){
-  const it=byId(drag.id);if(!it)return;ptrRay(e);dragPlane.constant=-drag.y;const pt=ray.ray.intersectPlane(dragPlane,dragPt);if(!pt)return;
-  const nx=Math.round((pt.x+drag.ox)*20)/20,nz=Math.round((pt.z+drag.oz)*20)/20;if(Math.abs(nx-it.x)<1e-4&&Math.abs(nz-it.z)<1e-4)return;
-  if(!drag.moved){pushUndo(drag.pre);drag.moved=true;}it.x=nx;it.z=nz;clampItem(it);placeItem(it);
+  const s0=drag.st.get(drag.id);if(!s0)return;ptrRay(e);dragPlane.constant=-drag.y;const pt=ray.ray.intersectPlane(dragPlane,dragPt);if(!pt)return;
+  const dx=Math.round((s0[0]+pt.x-drag.px)*20)/20-s0[0],dz=Math.round((s0[1]+pt.z-drag.pz)*20)/20-s0[1];
+  if(Math.abs(dx-drag.dx)<1e-4&&Math.abs(dz-drag.dz)<1e-4)return;
+  if(!drag.moved){pushUndo(drag.pre);drag.moved=true;}
+  drag.dx=dx;drag.dz=dz;moveGroup(drag.ids,id=>{const o=drag.st.get(id);return[o[0]+dx,o[1]+dz];});
+}
+/* cadre de sélection (Maj + glisser) : ajoute à la sélection les meubles dont le centre est dans le cadre */
+const marqEl=$('#marquee');
+function marqMove(e){
+  const r=stage.getBoundingClientRect(),x0=Math.min(marq.x,e.clientX),y0=Math.min(marq.y,e.clientY);
+  marqEl.style.left=(x0-r.left)+'px';marqEl.style.top=(y0-r.top)+'px';marqEl.style.width=Math.abs(e.clientX-marq.x)+'px';marqEl.style.height=Math.abs(e.clientY-marq.y)+'px';marqEl.hidden=false;
+}
+function marqEnd(apply,e){
+  if(marq&&apply&&e){const r=canvas.getBoundingClientRect(),x0=Math.min(marq.x,e.clientX),x1=Math.max(marq.x,e.clientX),y0=Math.min(marq.y,e.clientY),y1=Math.max(marq.y,e.clientY),ids=Array.from(sel);
+    items.forEach(it=>{v3.set(it.x,0.45,it.z).project(camera);const cx=r.left+(v3.x*0.5+0.5)*r.width,cy=r.top+(-v3.y*0.5+0.5)*r.height;
+      if(v3.z<1&&cx>=x0&&cx<=x1&&cy>=y0&&cy<=y1&&!sel.has(it.id))ids.push(it.id);});
+    setSel(ids);}
+  marq=null;marqEl.hidden=true;
 }
 /* --- annuler / rétablir --- */
 const hist={u:[],r:[]};
 function histBtns(){$('#undo').disabled=!hist.u.length;$('#redo').disabled=!hist.r.length;}
 function pushUndo(pre){if(curVar){curVar=null;renderVariants();}hist.u.push(pre||snapItems());if(hist.u.length>80)hist.u.shift();hist.r.length=0;histBtns();}
 function snapItems(){return JSON.stringify({k:state.confRot?1:0,i:items});}
-function restore(js){const o=JSON.parse(js),old=Array.isArray(o),k=old?state.confRot:!!o.k;items=cleanItems(old?o:o.i)||[];nextId=maxId()+1;selId=null;
+function restore(js){const o=JSON.parse(js),old=Array.isArray(o),k=old?state.confRot:!!o.k;items=cleanItems(old?o:o.i)||[];nextId=maxId()+1;sel.clear();
   if(k!==state.confRot){state.confRot=k;syncConf();segRefresh.forEach(f=>f());save();}rebuildItems();saveItems();histBtns();if(curVar){curVar=null;renderVariants();}}
 function undo(){if(!hist.u.length)return;hist.r.push(snapItems());restore(hist.u.pop());}
 function redo(){if(!hist.r.length)return;hist.u.push(snapItems());restore(hist.r.pop());}
 /* --- actions sur le meuble sélectionné --- */
 const editBar=$('#editbar'), editBtns=[$('#edit-btn'),$('#edit-toggle')];
-const HINT_EDIT='Glisser un meuble pour le déplacer · cliquer pour le sélectionner · touche R pour tourner, Suppr pour supprimer · glisser à côté pour tourner la vue';
-function updateEditBar(){const s=selId!=null?byId(selId):null;editBar.hidden=!(edit&&s);if(s)$('#edit-name').textContent=TYPES[s.t].name;}
-function select(id){selId=id;itemObj.forEach((g,k)=>{g.userData.sel.visible=k===id;});updateEditBar();invalidate();}
+const MOD=/Mac|iPhone|iPad/.test(navigator.platform||'')?'⌘':'Ctrl';
+const HINT_EDIT='Glisser un meuble pour le déplacer · '+MOD+'+clic pour en sélectionner plusieurs · Maj+glisser pour un cadre · '+MOD+'+C puis '+MOD+'+V pour copier-coller';
+const selItems=()=>items.filter(i=>sel.has(i.id));
+function updateEditBar(){
+  const list=selItems(),n=list.length,pb=$('#ed-paste');editBar.hidden=!(edit&&(n||clip.length));
+  $('#edit-name').textContent=n===1?TYPES[list[0].t].name:n?n+' éléments':'Presse-papiers';
+  $('#ed-selbtns').hidden=!n;pb.hidden=!clip.length;pb.textContent=clip.length>1?'Coller ('+clip.length+')':'Coller';
+}
+function setSel(ids){sel.clear();ids.forEach(id=>{if(itemObj.has(id))sel.add(id);});itemObj.forEach((g,k)=>{g.userData.sel.visible=sel.has(k);});updateEditBar();invalidate();}
+function toggleSel(id){const ids=Array.from(sel),i=ids.indexOf(id);if(i>=0)ids.splice(i,1);else ids.push(id);setSel(ids);}
+function select(id){setSel(id==null?[]:[id]);}
 function setEdit(on){
   if(on&&mode==='walk')setMode('top');
   edit=on;drag=null;if(!on)select(null);
@@ -1327,18 +1448,43 @@ function addItem(t){
   items.push(it);buildItem(it);clampItem(it);placeItem(it);applyExtras();saveItems();if(!edit)setEdit(true);select(it.id);
 }
 function removeSel(){
-  if(selId==null)return;pushUndo();const g=itemObj.get(selId);items=items.filter(i=>i.id!==selId);
-  if(g){gItems.remove(g);g.traverse(o=>{if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose();});itemObj.delete(selId);}
-  select(null);saveItems();
+  if(!sel.size)return;pushUndo();
+  sel.forEach(id=>{const g=itemObj.get(id);if(g){gItems.remove(g);g.traverse(o=>{if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose();});itemObj.delete(id);}});
+  items=items.filter(i=>!sel.has(i.id));setSel([]);saveItems();
 }
-function dupSel(){const s=byId(selId);if(!s)return;pushUndo();const it=Object.assign({},s,{id:nextId++,x:s.x+0.4,z:s.z+0.4});items.push(it);buildItem(it);clampItem(it);placeItem(it);applyExtras();saveItems();select(it.id);}
-function rotSel(d){const s=byId(selId);if(!s)return;pushUndo();s.r=(((s.r+d)%360)+360)%360;clampItem(s);placeItem(s);saveItems();}
-function nudgeSel(dx,dz,first){const s=byId(selId);if(!s)return;if(first)pushUndo();s.x=Math.round((s.x+dx)*20)/20;s.z=Math.round((s.z+dz)*20)/20;clampItem(s);placeItem(s);saveItems();}
+const turn=(r,d)=>(((r+d)%360)+360)%360;
+/* copies décalées de off mètres, sélectionnées à la place des originaux */
+function addCopies(src,off){
+  const ids=[];src.forEach(c=>{if(!Object.prototype.hasOwnProperty.call(TYPES,c.t)||items.length>=400)return;const it={id:nextId++,t:c.t,x:c.x+off,z:c.z+off,r:c.r};if(c.len)it.len=c.len;items.push(it);buildItem(it);ids.push(it.id);});
+  moveGroup(ids,id=>{const it=byId(id);return[it.x,it.z];});applyExtras();saveItems();setSel(ids);
+}
+function dupSel(){const list=selItems();if(!list.length)return;pushUndo();addCopies(list,0.4);}
+function copySel(){const list=selItems();if(!list.length)return false;clip=list.map(c=>{const o={t:c.t,x:c.x,z:c.z,r:c.r};if(c.len)o.len=c.len;return o;});clipN=0;updateEditBar();return true;}
+function cutSel(){if(!copySel())return;clipN=-1;removeSel();}   /* le premier collage après un couper revient à la place d'origine */
+function pasteClip(){if(!clip.length)return;pushUndo();clipN++;if(!edit)setEdit(true);addCopies(clip,0.5*clipN);}
+/* un meuble tourne sur lui-même ; plusieurs meubles tournent d'un bloc autour de leur centre commun */
+function rotSel(d){
+  const list=selItems();if(!list.length)return;pushUndo();
+  if(list.length===1){const o=list[0];o.r=turn(o.r,d);clampItem(o);placeItem(o);}
+  else{let cx=0,cz=0;list.forEach(it=>{cx+=it.x;cz+=it.z;});cx/=list.length;cz/=list.length;const a=d*Math.PI/180,c=Math.cos(a),sn=Math.sin(a),tg=new Map();
+    list.forEach(it=>{const x=it.x-cx,z=it.z-cz;tg.set(it.id,[cx+x*c+z*sn,cz-x*sn+z*c]);it.r=turn(it.r,d);});moveGroup(list.map(i=>i.id),id=>tg.get(id));}
+  saveItems();
+}
+function nudgeSel(dx,dz,first){
+  const list=selItems();if(!list.length)return;if(first)pushUndo();
+  if(list.length===1){const o=list[0];o.x=Math.round((o.x+dx)*20)/20;o.z=Math.round((o.z+dz)*20)/20;clampItem(o);placeItem(o);}
+  else moveGroup(list.map(i=>i.id),id=>{const it=byId(id);return[it.x+dx,it.z+dz];});
+  saveItems();
+}
+const textSelected=()=>{try{return String(window.getSelection())!=='';}catch(e){return false;}};
 function editKey(e){
   const k=(e.key||'').toLowerCase(),mod=e.ctrlKey||e.metaKey;
   if(mod&&k==='z'){if(e.shiftKey)redo();else undo();return true;}
   if(mod&&k==='y'){redo();return true;}
-  if(selId==null)return false;
+  if(mod&&k==='a'){setSel(items.map(i=>i.id));return true;}
+  if(mod&&k==='v'){if(!clip.length)return false;pasteClip();return true;}
+  if(!sel.size)return false;
+  if(mod&&(k==='c'||k==='x')){if(textSelected())return false;if(k==='c')copySel();else cutSel();return true;}
   if(mod&&k==='d'){dupSel();return true;}
   if(mod)return false;
   if(k==='delete'||k==='backspace'){removeSel();return true;}
@@ -1369,7 +1515,7 @@ function loadConfig(d,withColors){
     if(o.p==='plain'||o.p==='tiles')state.floorPattern=o.p;if(o.g==='clear'||o.g==='opaque')state.glass=o.g;
   }
   state.deskHigh=!!o.h;state.confRot=!!o.cr;
-  items=d.items;nextId=maxId()+1;selId=null;
+  items=d.items;nextId=maxId()+1;sel.clear();
 }
 function applyConfig(txt){const d=decodeConfig(txt);pushUndo();loadConfig(d);syncAll();save();saveItems();}
 if(!framed&&location.hash.indexOf('#c=')===0){
@@ -1379,9 +1525,15 @@ if(!framed&&location.hash.indexOf('#c=')===0){
 /* --- boutons --- */
 editBtns.forEach(b=>b.addEventListener('click',()=>setEdit(!edit)));
 $('#ed-rot90').addEventListener('click',()=>rotSel(-90));$('#ed-rotl').addEventListener('click',()=>rotSel(15));$('#ed-rotr').addEventListener('click',()=>rotSel(-15));
-$('#ed-dup').addEventListener('click',dupSel);$('#ed-del').addEventListener('click',removeSel);
+$('#ed-dup').addEventListener('click',dupSel);$('#ed-del').addEventListener('click',removeSel);$('#ed-copy').addEventListener('click',copySel);$('#ed-paste').addEventListener('click',pasteClip);
+/* les raccourcis valent aussi quand le clavier n'est pas sur la maquette, sauf dans un champ de saisie */
+document.addEventListener('keydown',e=>{if(!edit||e.target===canvas||e.defaultPrevented)return;const tg=e.target;
+  if(tg&&(/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName||'')||tg.isContentEditable))return;if(editKey(e))e.preventDefault();});
+[[MOD+'+clic, Maj+clic','ajouter ou retirer un meuble de la sélection'],['Maj+glisser','tracer un cadre de sélection'],[MOD+'+A','tout sélectionner'],['Échap','tout désélectionner'],
+ [MOD+'+C, '+MOD+'+X, '+MOD+'+V','copier, couper, coller'],[MOD+'+D','dupliquer'],['Suppr','supprimer'],['R, Maj+R','tourner de 15°'],['Flèches','déplacer de 5 cm, de 25 cm avec Maj'],
+ [MOD+'+Z, '+MOD+'+Maj+Z','annuler, rétablir']].forEach(k=>{const li=document.createElement('li'),b=document.createElement('b');b.textContent=k[0];li.appendChild(b);li.appendChild(document.createTextNode(' : '+k[1]));$('#keys-list').appendChild(li);});
 const chipRow=keys=>{const row=document.createElement('div');row.className='chips';
-  keys.forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=TYPES[t].chip||TYPES[t].name;if(TYPES[t].chip)b.title=TYPES[t].name;b.addEventListener('click',()=>addItem(t));row.appendChild(b);});return row;};
+  keys.forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=TYPES[t].chip||TYPES[t].name;if(TYPES[t].chip)b.title=TYPES[t].name+(IKEA_PRICE[t]?' · CHF '+chf(IKEA_PRICE[t][0]):'');b.addEventListener('click',()=>addItem(t));row.appendChild(b);});return row;};
 [['Postes de travail',['desk','chair','pedestal']],['Réunion et accueil',['confTable','meetChair','reception','printerUnit']],['Rangement',['lowCabinet','tallCabinet','rack']],
  ['Détente',['sofa','sofa2','coffeeTable','highTable','stool','acousticScreen','planter','plantPot','babyfoot','arcade']],
  ['Énergie solaire',['luna7','luna14','luna21','sigen8','sigen16','sigen24','inverter']]].forEach(c=>{
@@ -1390,7 +1542,7 @@ const chipRow=keys=>{const row=document.createElement('div');row.className='chip
  IKEA_CAT.forEach(c=>{const d=document.createElement('details');d.className='catgrp';const sm=document.createElement('summary');sm.textContent=c.title;
   const n=document.createElement('span');n.className='cnt';n.textContent=c.keys.length+' modèles';sm.appendChild(n);d.appendChild(sm);d.appendChild(chipRow(c.keys));$('#catalog').appendChild(d);});}
 $('#undo').addEventListener('click',undo);$('#redo').addEventListener('click',redo);
-$('#layout-reset').addEventListener('click',()=>{pushUndo();items=defaultItems();if(state.confRot)confTurnItems(false);nextId=maxId()+1;selId=null;rebuildItems();saveItems();});
+$('#layout-reset').addEventListener('click',()=>{pushUndo();items=defaultItems();if(state.confRot)confTurnItems(false);nextId=maxId()+1;sel.clear();rebuildItems();saveItems();});
 const cfgMsg=t=>{const m=$('#cfg-msg');m.textContent=t;clearTimeout(cfgMsg.timer);cfgMsg.timer=setTimeout(()=>{m.textContent='';},6000);};
 const cfgBox=on=>{$('#cfg-box').hidden=!on;$('#cfg-open').setAttribute('aria-expanded',String(on));};
 $('#cfg-open').addEventListener('click',()=>cfgBox($('#cfg-box').hidden));
