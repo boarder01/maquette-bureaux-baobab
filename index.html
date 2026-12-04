@@ -129,6 +129,14 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:0}
 .chips button:disabled{opacity:.45;cursor:default;border-color:var(--line)}
 .btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .catalog{display:grid;gap:6px}
+.catgrp{border:1px solid var(--line);border-radius:9px}
+.catgrp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 10px 8px 11px;font-weight:500}
+.catgrp>summary::-webkit-details-marker{display:none}
+.catgrp>summary .cnt{margin-left:auto;color:var(--muted);font-size:12.5px;font-weight:400;font-variant-numeric:tabular-nums}
+.catgrp>summary::after{content:"";width:6px;height:6px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}
+.catgrp[open]>summary::after{transform:rotate(225deg) translate(-2px,-2px)}
+.catgrp>.chips{padding:1px 9px 10px}
+.catgrp .chips button{padding:6px 9px;font-size:13px}
 .cat{margin:5px 0 -1px;font:600 12px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .varnew{display:flex;gap:6px}
 .varnew input{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
@@ -217,6 +225,8 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:0}
   <details class="grp" open>
     <summary>Salle de conférence</summary>
     <div class="grp-body" data-rows="conf">
+      <div class="opt" id="row-confRot"><span>Orientation</span>
+        <div class="seg" role="group" aria-label="Orientation de la salle de conférence" id="seg-confRot"><button type="button" data-v="false">D'origine</button><button type="button" data-v="true">Pivotée de 90°</button></div></div>
       <div class="opt" id="row-glass"><span>Verre polarisant</span>
         <div class="seg" role="group" aria-label="Verre polarisant" id="seg-glass"><button type="button" data-v="clear">Transparent</button><button type="button" data-v="opaque">Opaque</button></div></div>
     </div>
@@ -306,7 +316,7 @@ Object.keys(CONTROLS).forEach(sec=>CONTROLS[sec].forEach(c=>{COLOR_KEYS.push(c[0
 const DEF={floor:'#5d656c',floorPattern:'tiles',wallN:'#f4f3ef',wallE:'#f4f3ef',wallW:'#f4f3ef',wallS:'#f4f3ef',partition:'#f4f3ef',ceiling:'#f4f3ef',
   confTable:'wood:oak',confChair:'#33373b',deskTop:'wood:oakLight',deskFrame:'#f2f2f0',chair:'#33373b',counterFront:'#4f91cd',counterTop:'wood:oakLight',storage:'#f2f2f0',door:'#f2f2f0',
   sofa:'#2f5d73',acoustic:'#8d9399',loungeTop:'wood:oakLight',stool:'#33373b',kitchenFront:'#3d4247',kitchenTop:'wood:oakLight',
-  glass:'clear',cut:1.5,ceilingOn:true,labels:true,extras:true,deskHigh:false};
+  glass:'clear',cut:1.5,ceilingOn:true,labels:true,extras:true,deskHigh:false,confRot:false};
 const THEMES={
   baobab:{},
   nature:{floor:'#b7a58c',wallE:'#9db39b',partition:'#e9e4da',deskTop:'wood:birch',chair:'#3e5c4b',counterFront:'#3e5c4b',counterTop:'wood:oak',confTable:'wood:oakLight',confChair:'#8d9399',storage:'wood:birch',sofa:'#c9775a',loungeTop:'wood:oak',stool:'#3e5c4b',kitchenFront:'#e9e4da',kitchenTop:'wood:oak'},
@@ -553,39 +563,56 @@ const texOf=src=>{const img=new Image(),t=new T.Texture(img);t.colorSpace=T.SRGB
     g.add(back,img);g.position.set(x,y,z);g.rotation.y=rotY;par.add(g);};
   sign(gN,texOf(LOGO_GECKO),354/88,2.3,(winN[0]+winN[1])/2,1.95,0.011,0);
   sign(gE,texOf(LOGO_BAOBAB),640/223,3.35,W-0.011,2.2,(winE[1]+winE[2])/2,-Math.PI/2);   /* 3,35 x 1,17 m, entre les deux fenêtres */
-  /* mur tableau blanc de la salle de conférence */
-  const x0=X(1136.5),x1=W,y0=0.1,y1=2.6,c=winN[2],sh=new T.Shape();sh.moveTo(x0,y0);sh.lineTo(x1,y0);sh.lineTo(x1,y1);sh.lineTo(x0,y1);sh.closePath();
-  const hole=new T.Path();hole.moveTo(c-0.41,WIN_Y0-0.04);hole.lineTo(c-0.41,WIN_Y1+0.01);hole.lineTo(c+0.41,WIN_Y1+0.01);hole.lineTo(c+0.41,WIN_Y0-0.04);hole.closePath();sh.holes.push(hole);
-  boardTex.repeat.set(1/(x1-x0),1/(y1-y0));boardTex.offset.set(-x0/(x1-x0),-y0/(y1-y0));
-  const wb=new T.Mesh(new T.ShapeGeometry(sh),mats.whiteboard);wb.position.z=0.004;wb.receiveShadow=true;gN.add(wb);
-  B(gN,mats.alu,x0+0.4,x1-0.4,0.86,0.88,0.004,0.07,{noCast:true});
-  /* écran TV sur le petit mur */
-  const tw=1.66,th=0.94,tz=2.84,ty=1.5;
-  B(gE,mats.black,W-0.06,W-0.004,ty-th/2-0.014,ty+th/2+0.014,tz-tw/2-0.014,tz+tw/2+0.014,{noCast:true});
+})();
+
+/* ================= Salle de conférence : parois vitrées, tableau blanc et écran =================
+   La salle se décrit par u (distance au pignon, le mur de droite du plan) et v (distance au mur du haut).
+   D'origine, son grand côté longe le mur du haut. Pivotée de 90°, u et v s'échangent : le grand côté longe le pignon ;
+   le tableau blanc reste sur le grand mur, l'écran reste sur le pignon et la porte sur la petite paroi vitrée. */
+const gConf=grp(), gConfN=grp(gN), gConfE=grp(gE);
+const CONF={uW:W-(X(1129.5)+X(1136.5))/2,vS:(Z(413.5)+Z(422.5))/2,vEnd:Z(422.5),da:Z(305.5),db:Z(389.5),uA:W-X(1129.5),uB:W-X(1136.5),H:2.6};
+const tvMat=(function(){
   const tvc=document.createElement('canvas');tvc.width=1024;tvc.height=580;const tg=tvc.getContext('2d');
   const tvTex=new T.CanvasTexture(tvc);tvTex.colorSpace=T.SRGBColorSpace;
   const drawTv=img=>{const gr=tg.createLinearGradient(0,0,0,580);gr.addColorStop(0,'#3d7fbe');gr.addColorStop(1,'#4f91cd');tg.fillStyle=gr;tg.fillRect(0,0,1024,580);
     if(img){const w=620,h=w*223/640;tg.drawImage(img,(1024-w)/2,(580-h)/2,w,h);}tvTex.needsUpdate=true;invalidate();};
   drawTv(null);const li=new Image();li.onload=()=>drawTv(li);li.src=LOGO_BAOBAB;
-  const scr=new T.Mesh(new T.PlaneGeometry(tw,th),new T.MeshBasicMaterial({map:tvTex}));scr.position.set(W-0.0615,ty,tz);scr.rotation.y=-Math.PI/2;gE.add(scr);
+  return new T.MeshBasicMaterial({map:tvTex});
 })();
-
-/* ================= Salle de conférence : parois vitrées (fixes) ================= */
-(function(){
-  const H=2.6, xm=(X(1129.5)+X(1136.5))/2, zm=(Z(413.5)+Z(422.5))/2, zEnd=Z(422.5), da=Z(305.5), db=Z(389.5), AL=mats.alu;
-  const zr=(mat,a,b,y0,y1,th,o)=>B(gFix,mat,xm-th/2,xm+th/2,y0,y1,a,b,o);
-  const xr=(mat,a,b,y0,y1,th,o)=>B(gFix,mat,a,b,y0,y1,zm-th/2,zm+th/2,o);
-  /* paroi côté open space (avec porte) */
-  zr(AL,0,da,0,0.045,0.05);zr(AL,db,zEnd,0,0.045,0.05);zr(AL,0,zEnd,H-0.045,H,0.05);zr(AL,da,db,2.1,2.14,0.05);
-  const zs=[0.02,da/3,2*da/3,da,db,zEnd-0.02];
-  zs.forEach(z=>zr(AL,z-0.02,z+0.02,0.045,H-0.045,0.05));
-  for(let i=0;i<zs.length-1;i++){const a=zs[i]+0.02,b=zs[i+1]-0.02;if(i===3)zr(mats.smart,a,b,2.14,H-0.045,0.012,{noCast:true});else zr(mats.smart,a,b,0.045,H-0.045,0.012,{noCast:true});}
-  /* paroi côté rangement */
-  const xa=X(1129.5),n=5;xr(AL,xa,W,0,0.045,0.05);xr(AL,xa,W,H-0.045,H,0.05);
-  for(let i=0;i<=n;i++){const x=xa+0.02+(W-xa-0.04)*i/n;xr(AL,x-0.02,x+0.02,0.045,H-0.045,0.05);
-    if(i<n){const x2=xa+0.02+(W-xa-0.04)*(i+1)/n;xr(mats.smart,x+0.02,x2-0.02,0.045,H-0.045,0.012,{noCast:true});}}
-  doorLeaf(gFix,{hinge:[xm,db-0.01],dir:[0,-1],swing:[1,0],width:db-da-0.02,angle:1.35,glass:true});
-})();
+function buildConf(){
+  [gConf,gConfN,gConfE].forEach(clearGroup);
+  const R=state.confRot,C=CONF,H=C.H,AL=mats.alu;
+  const box=(par,mat,u0,u1,y0,y1,v0,v1,o)=>R?B(par,mat,W-v0,W-v1,y0,y1,u0,u1,o):B(par,mat,W-u0,W-u1,y0,y1,v0,v1,o);
+  const dr=(mat,a,b,y0,y1,th,o)=>box(gConf,mat,C.uW-th/2,C.uW+th/2,y0,y1,a,b,o);   /* petite paroi vitrée, avec la porte */
+  const lg=(mat,a,b,y0,y1,th,o)=>box(gConf,mat,a,b,y0,y1,C.vS-th/2,C.vS+th/2,o);   /* grande paroi vitrée */
+  dr(AL,0,C.da,0,0.045,0.05);dr(AL,C.db,C.vEnd,0,0.045,0.05);dr(AL,0,C.vEnd,H-0.045,H,0.05);dr(AL,C.da,C.db,2.1,2.14,0.05);
+  const vs=[0.02,C.da/3,2*C.da/3,C.da,C.db,C.vEnd-0.02];
+  vs.forEach(v=>dr(AL,v-0.02,v+0.02,0.045,H-0.045,0.05));
+  for(let i=0;i<vs.length-1;i++){const a=vs[i]+0.02,b=vs[i+1]-0.02;if(i===3)dr(mats.smart,a,b,2.14,H-0.045,0.012,{noCast:true});else dr(mats.smart,a,b,0.045,H-0.045,0.012,{noCast:true});}
+  const n=5;lg(AL,0,C.uA,0,0.045,0.05);lg(AL,0,C.uA,H-0.045,H,0.05);
+  for(let i=0;i<=n;i++){const u=0.02+(C.uA-0.04)*i/n;lg(AL,u-0.02,u+0.02,0.045,H-0.045,0.05);
+    if(i<n){const u2=0.02+(C.uA-0.04)*(i+1)/n;lg(mats.smart,u+0.02,u2-0.02,0.045,H-0.045,0.012,{noCast:true});}}
+  const dw=C.db-C.da-0.02;
+  doorLeaf(gConf,R?{hinge:[W-C.db+0.01,C.uW],dir:[1,0],swing:[0,-1],width:dw,angle:1.35,glass:true}:{hinge:[W-C.uW,C.db-0.01],dir:[0,-1],swing:[1,0],width:dw,angle:1.35,glass:true});
+  /* peinture tableau blanc sur le grand mur extérieur, percée au droit des fenêtres ; s court le long du mur */
+  const s0=R?0:W-C.uB,s1=R?C.uB:W,y0=0.1,y1=2.6,sh=new T.Shape();sh.moveTo(s0,y0);sh.lineTo(s1,y0);sh.lineTo(s1,y1);sh.lineTo(s0,y1);sh.closePath();
+  (R?winE:winN).forEach(c=>{if(c-0.41<s0+0.05||c+0.41>s1-0.05)return;
+    const hole=new T.Path();hole.moveTo(c-0.41,WIN_Y0-0.04);hole.lineTo(c-0.41,WIN_Y1+0.01);hole.lineTo(c+0.41,WIN_Y1+0.01);hole.lineTo(c+0.41,WIN_Y0-0.04);hole.closePath();sh.holes.push(hole);});
+  boardTex.repeat.set(1/(s1-s0),1/(y1-y0));boardTex.offset.set(-s0/(s1-s0),-y0/(y1-y0));
+  const wb=new T.Mesh(new T.ShapeGeometry(sh),mats.whiteboard);wb.receiveShadow=true;
+  if(R){wb.rotation.y=-Math.PI/2;wb.position.x=W-0.004;gConfE.add(wb);B(gConfE,AL,W-0.07,W-0.004,0.86,0.88,s0+0.4,s1-0.4,{noCast:true});}
+  else{wb.position.z=0.004;gConfN.add(wb);B(gConfN,AL,s0+0.4,s1-0.4,0.86,0.88,0.004,0.07,{noCast:true});}
+  /* écran TV sur le pignon dans les deux orientations ; salle pivotée, il est centré sur l'axe de la salle, par-dessus la peinture tableau blanc */
+  const tw=1.66,th=0.94,ty=1.5,tz=R?C.uW/2:2.84,scr=new T.Mesh(cached('tvScr',()=>new T.PlaneGeometry(tw,th)),tvMat);
+  B(gConfE,mats.black,W-0.06,W-0.004,ty-th/2-0.014,ty+th/2+0.014,tz-tw/2-0.014,tz+tw/2+0.014,{noCast:true});scr.position.set(W-0.0615,ty,tz);scr.rotation.y=-Math.PI/2;gConfE.add(scr);
+  invalidate();
+}
+/* ce qui se trouve dans la salle (table, chaises…) pivote avec elle : symétrie par rapport à la diagonale de l'angle */
+function confTurnItems(fromRot){
+  const du=fromRot?CONF.vS:CONF.uW,dv=fromRot?CONF.uW:CONF.vS;
+  items.forEach(it=>{const u=W-it.x,v=it.z;if(u<=0||u>=du-0.03||v<=0||v>=dv-0.03)return;
+    it.x=Math.round((W-v)*1000)/1000;it.z=Math.round(u*1000)/1000;it.r=(((-it.r-90)%360)+360)%360;});
+}
 
 /* ================= Cloisons (reconstruites selon la hauteur de coupe) ================= */
 let mode='orbit', edit=false, drag=null, selId=null;
@@ -599,8 +626,13 @@ function buildPartitions(){
   wall(gPart,P,{axis:'z',t:[X(433),X(441)],from:Z(1245),to:D},cut,true);
   wall(gPart,P,{axis:'x',t:[zc1,Z(1241.5)],from:X(574.5),to:X(638.5)},cut,true);
   if(cut==null){
-    wall(gPart,P,{axis:'z',t:[X(1129.5),X(1136.5)],from:0,to:Z(422.5),bottom:2.6},null,true);
-    wall(gPart,P,{axis:'x',t:[Z(413.5),Z(422.5)],from:X(1129.5),to:W,bottom:2.6},null,true);
+    if(state.confRot){
+      wall(gPart,P,{axis:'z',t:[W-Z(422.5),W-Z(413.5)],from:0,to:W-X(1129.5),bottom:2.6},null,true);
+      wall(gPart,P,{axis:'x',t:[W-X(1136.5),W-X(1129.5)],from:W-Z(422.5),to:W,bottom:2.6},null,true);
+    }else{
+      wall(gPart,P,{axis:'z',t:[X(1129.5),X(1136.5)],from:0,to:Z(422.5),bottom:2.6},null,true);
+      wall(gPart,P,{axis:'x',t:[Z(413.5),Z(422.5)],from:X(1129.5),to:W,bottom:2.6},null,true);
+    }
   }
   const hh=Math.min(2.1,cut!=null?cut:9);
   doors.forEach(d=>{
@@ -848,6 +880,213 @@ const TYPES={
   }}
 };
 
+/* ================= Gamme IKEA Business « Bureau et espace de coworking » =================
+   Gabarits simplifiés aux cotes du catalogue (largeur x profondeur x hauteur), sans logo ni détail de design.
+   Ils prennent les couleurs du projet : plateaux, piètements, sièges, rangements, panneaux acoustiques, canapés. */
+const IKEA_CAT=[];
+function ikGroup(title){const grp={title:title,keys:[]};IKEA_CAT.push(grp);
+  return(key,name,chip,dim,build)=>{TYPES[key]={name:'IKEA '+name,chip:chip,dim:dim,build:build};grp.keys.push(key);};}
+const corners=(hx,hz)=>[[-hx,-hz],[hx,-hz],[-hx,hz],[hx,hz]];
+function castor(g,x,z){const m=new T.Mesh(sphereGeo,mats.black);m.position.set(x,0.028,z);m.castShadow=true;g.add(m);}
+/* bureau : plateau à 74 cm ; les modèles assis/debout suivent le réglage « Hauteur des bureaux » (74 ou 105 cm) */
+function ikDesk(g,w,d,o){
+  const h=o.ss&&state.deskHigh?1.05:0.74,hx=w/2,hz=d/2,FR=mats.deskFrame,u=h-0.022;
+  B(g,mats.deskTop,-hx,hx,u,h,-hz,hz);
+  if(o.legs==='four'){   /* quatre pieds et ceinture */
+    corners(hx-0.07,hz-0.07).forEach(c=>B(g,FR,c[0]-0.022,c[0]+0.022,0,u,c[1]-0.022,c[1]+0.022));
+    [-1,1].forEach(s=>B(g,FR,s*(hx-0.07)-0.015,s*(hx-0.07)+0.015,u-0.05,u,-hz+0.092,hz-0.092));
+    B(g,FR,-hx+0.092,hx-0.092,u-0.05,u,-hz+0.055,-hz+0.085);
+  }else if(o.legs==='loop'){   /* deux cadres latéraux */
+    [-1,1].forEach(s=>{const x=s*(hx-0.1);B(g,FR,x-0.02,x+0.02,0,0.03,-hz+0.04,hz-0.04);B(g,FR,x-0.02,x+0.02,u-0.03,u,-hz+0.04,hz-0.04);
+      [-1,1].forEach(k=>{const z=k*(hz-0.06);B(g,FR,x-0.02,x+0.02,0.03,u-0.03,z-0.02,z+0.02);});});
+    B(g,FR,-hx+0.12,hx-0.12,u-0.07,u-0.03,-0.02,0.02);
+  }else{   /* deux colonnes sur patins, télescopiques pour les modèles assis/debout */
+    [-1,1].forEach(s=>{const x=s*(hx-0.17);B(g,FR,x-0.04,x+0.04,0,0.025,-hz+0.05,hz-0.05);
+      if(o.ss){B(g,FR,x-0.045,x+0.045,0.025,0.56,-0.035,0.035);B(g,FR,x-0.034,x+0.034,0.56,u-0.04,-0.026,0.026);}
+      else B(g,FR,x-0.04,x+0.04,0.025,u-0.04,-0.03,0.03);
+      B(g,FR,x-0.03,x+0.03,u-0.04,u,-hz+0.07,hz-0.07);});
+    B(g,FR,-hx+0.2,hx-0.2,u-0.045,u-0.005,-0.035,0.035);
+    if(o.ss)B(g,mats.black,hx-0.32,hx-0.2,u-0.02,u,hz-0.004,hz+0.012,{noCast:true});   /* commande de hauteur */
+  }
+}
+function ikTable(g,w,d,h,o){
+  const FR=mats.deskFrame,u=h-0.025,hx=w/2,hz=d/2;
+  if(o&&o.round){
+    addCyl(g,mats.confTable,hx,hx,0.025,0,h-0.0125,0,56);const r=hx*0.62;
+    for(let i=0;i<4;i++){const a=Math.PI/4+i*Math.PI/2,x=Math.sin(a)*r,z=Math.cos(a)*r;B(g,FR,x-0.022,x+0.022,0,u,z-0.022,z+0.022);}
+    B(g,FR,-r*0.7,r*0.7,u-0.045,u,-0.02,0.02);B(g,FR,-0.02,0.02,u-0.045,u,-r*0.7,r*0.7);return;
+  }
+  B(g,mats.confTable,-hx,hx,u,h,-hz,hz);
+  corners(hx-0.09,hz-0.08).forEach(c=>B(g,FR,c[0]-0.025,c[0]+0.025,0,u,c[1]-0.025,c[1]+0.025));
+  [-1,1].forEach(s=>B(g,FR,s*(hx-0.09)-0.015,s*(hx-0.09)+0.015,u-0.05,u,-hz+0.105,hz-0.105));
+  B(g,FR,-hx+0.115,hx-0.115,u-0.05,u,-0.015,0.015);
+  if(h>0.9)[-1,1].forEach(k=>B(g,FR,-hx+0.115,hx-0.115,0.28,0.31,k*(hz-0.08)-0.015,k*(hz-0.08)+0.015));   /* repose-pieds des tables hautes */
+}
+function ikFoldTable(g){
+  const hx=0.7,hz=0.35,FR=mats.deskFrame,u=0.728;
+  B(g,mats.confTable,-hx,hx,u,0.75,-hz,hz);
+  [-1,1].forEach(s=>{const x=s*(hx-0.2);B(g,FR,x-0.02,x+0.02,0.056,0.086,-hz+0.03,hz-0.03);B(g,FR,x-0.022,x+0.022,0.086,u,-0.022,0.022);
+    [-1,1].forEach(k=>castor(g,x,k*(hz-0.06)));});
+  B(g,FR,-hx+0.222,hx-0.222,u-0.1,u-0.06,-0.02,0.02);
+}
+function ikLaptopTable(g){   /* hauteur réglable de 72 à 116 cm */
+  const h=state.deskHigh?1.05:0.72,FR=mats.deskFrame,u=h-0.02;
+  B(g,mats.deskTop,-0.33,0.33,u,h,-0.25,0.25);
+  B(g,FR,-0.3,0.3,0.056,0.08,-0.24,-0.2);[-1,1].forEach(s=>B(g,FR,s*0.28-0.02,s*0.28+0.02,0.056,0.08,-0.2,0.24));
+  B(g,FR,-0.03,0.03,0.08,u,-0.25,-0.19);B(g,FR,-0.22,0.22,u-0.03,u,-0.24,-0.2);B(g,FR,-0.02,0.02,u-0.03,u,-0.2,0.15);
+  corners(0.28,0.21).forEach(c=>castor(g,c[0],c[1]));
+}
+/* siège pivotant : o.back hauteur du dossier (0 = tabouret), o.head appui-tête, o.arms accoudoirs, o.glide patins, o.shell coque enveloppante */
+function ikChair(o){
+  const g=new T.Group(),sh=o.sh||0.47,F=o.conf?mats.confChair:mats.chair,sw=o.sw||0.5,sd=o.sd||0.46,bh=o.back,r=0.31;
+  for(let i=0;i<5;i++){const a=i*2*Math.PI/5,s=addBox(g,mats.black,r,0.03,0.045,Math.sin(a)*r/2,0.075,Math.cos(a)*r/2);s.rotation.y=a-Math.PI/2;
+    if(o.glide)addCyl(g,mats.black,0.02,0.02,0.06,Math.sin(a)*(r-0.02),0.03,Math.cos(a)*(r-0.02),8);else castor(g,Math.sin(a)*(r-0.02),Math.cos(a)*(r-0.02));}
+  const col=sh-0.15;addCyl(g,mats.steel,0.026,0.026,col,0,0.07+col/2,0,12);
+  addBox(g,mats.black,0.3,0.04,0.3,0,sh-0.075,0);addRB(g,F,sw,0.075,sd,0,sh-0.02,0.01,0.03);
+  if(bh){
+    const zb=-sd/2-0.005;
+    if(o.shell){const WD=mats.confTable;addRB(g,WD,sw+0.08,bh,0.035,0,sh+0.02+bh/2,zb-0.02,0.015);[-1,1].forEach(s=>addRB(g,WD,0.035,bh*0.72,sd*0.8,s*(sw/2+0.022),sh+0.02+bh*0.36,zb+sd*0.38,0.015));
+      addRB(g,F,sw-0.03,bh-0.06,0.04,0,sh+0.05+bh/2,zb+0.015,0.018);}
+    else{addRB(g,F,sw-0.04,bh,0.06,0,sh+0.11+bh/2,zb,0.028).rotation.x=-0.12;addBox(g,mats.black,0.07,0.3,0.025,0,sh+0.08,zb-0.01).rotation.x=-0.12;
+      if(o.head)addRB(g,F,0.3,0.16,0.07,0,sh+0.11+bh+0.1,zb-0.12*(bh/2+0.2),0.03).rotation.x=-0.12;}
+  }
+  if(o.arms)[-1,1].forEach(s=>{const x=s*(sw/2+0.022);addBox(g,mats.black,0.03,0.2,0.05,x,sh+0.08,-0.03);addRB(g,mats.black,0.065,0.03,0.25,x,sh+0.195,0,0.012);});
+  return g;
+}
+function ikLegChair(o){   /* chaise à quatre pieds */
+  const g=new T.Group(),F=mats.confChair,sw=o.sw,sd=o.sd,sh=o.sh||0.46,bh=o.back;
+  addRB(g,F,sw,0.055,sd,0,sh-0.0275,0.02,0.025);addRB(g,F,sw-0.03,bh,0.04,0,sh+0.08+bh/2,-sd/2+0.02,0.02).rotation.x=-0.1;
+  corners(sw/2-0.03,sd/2-0.03).forEach(p=>addCyl(g,mats.steel,0.011,0.011,sh-0.05,p[0],(sh-0.05)/2,p[1]+0.02,8));
+  [-1,1].forEach(s=>{addBox(g,mats.steel,0.02,0.16,0.02,s*(sw/2-0.05),sh+0.03,-sd/2+0.03).rotation.x=-0.1;});
+  return g;
+}
+function ikPerch(g){   /* tabouret assis/debout sur socle lesté, assise à 66 cm */
+  addCyl(g,mats.black,0.1,0.19,0.05,0,0.025,0,24);addCyl(g,mats.steel,0.022,0.022,0.53,0,0.315,0,12);addRB(g,mats.chair,0.38,0.07,0.33,0,0.625,0,0.03);
+}
+/* rangement : façades côté +Z ; o.cast roulettes, o.legs hauteur des pieds, o.open nombre de tablettes d'une étagère ouverte,
+   o.fronts rangées [bas, haut (fractions), nombre de colonnes, 'door' | 'drawer' | 'slide'] */
+function ikCab(g,w,d,h,o){
+  o=o||{};const S=mats.storage,hx=w/2,hz=d/2,t=0.016,y0=o.cast?0.058:(o.legs||0.05);
+  if(o.cast)corners(hx-0.045,hz-0.05).forEach(c=>castor(g,c[0],c[1]));
+  else if(o.legs)corners(hx-0.035,hz-0.035).forEach(c=>B(g,mats.deskFrame,c[0]-0.014,c[0]+0.014,0,y0,c[1]-0.014,c[1]+0.014));
+  else B(g,mats.black,-hx+0.02,hx-0.02,0,y0,-hz+0.02,hz-0.035);
+  if(o.open){
+    B(g,S,-hx,-hx+0.02,y0,h,-hz,hz);B(g,S,hx-0.02,hx,y0,h,-hz,hz);B(g,S,-hx+0.02,hx-0.02,y0,h,-hz,-hz+0.012);
+    for(let i=0;i<=o.open+1;i++){const y=y0+(h-y0-0.02)*i/(o.open+1);B(g,S,-hx+0.02,hx-0.02,y,y+0.02,-hz+0.012,hz);}
+    return;
+  }
+  B(g,S,-hx,hx,y0,h,-hz,hz-t);
+  (o.fronts||[[0,1,2,'door']]).forEach(f=>{const a=y0+(h-y0)*f[0]+0.003,b=y0+(h-y0)*f[1]-0.003,n=f[2];
+    for(let i=0;i<n;i++){const x0=-hx+w*i/n+0.003,x1=-hx+w*(i+1)/n-0.003,xm=(x0+x1)/2,hy=clamp(1.0,a+0.1,b-0.1);
+      if(f[3]==='slide'){const off=i%2?0.008:0,xg=i%2?x0+0.05:x1-0.05;B(g,S,x0,x1,a,b,hz-t+off,hz+off);B(g,mats.black,xg-0.008,xg+0.008,hy-0.09,hy+0.09,hz+off,hz+off+0.002,{noCast:true});}
+      else{B(g,S,x0,x1,a,b,hz-t,hz);
+        if(f[3]==='drawer')B(g,mats.steel,xm-0.06,xm+0.06,b-0.05,b-0.04,hz,hz+0.014,{noCast:true});
+        else{const hu=i%2===0?x1-0.04:x0+0.04;B(g,mats.steel,hu-0.006,hu+0.006,hy-0.07,hy+0.07,hz,hz+0.02,{noCast:true});}}}});
+}
+const DRAWERS3=[[0,1/3,1,'drawer'],[1/3,2/3,1,'drawer'],[2/3,1,1,'drawer']];
+function ikScreen(g,w,h){   /* cloison acoustique à poser au sol : panneau de 8 cm, pieds de 30 cm */
+  RB(g,mats.acoustic,-w/2,w/2,0.04,h,-0.04,0.04,0.02);
+  [-1,1].forEach(s=>{const x=s*(w/2-0.12);B(g,mats.deskFrame,x-0.025,x+0.025,0,0.012,-0.15,0.15);B(g,mats.deskFrame,x-0.012,x+0.012,0.012,0.05,-0.02,0.02);});
+}
+function ikDeskScreen(g,w){   /* cloison de 72 cm fixée au bureau par des équerres, pour un plateau à 74 cm */
+  RB(g,mats.acoustic,-w/2,w/2,0.49,1.21,-0.04,0.04,0.02);
+  [-1,1].forEach(s=>B(g,mats.deskFrame,s*(w/2-0.15)-0.02,s*(w/2-0.15)+0.02,0.69,0.718,0.04,0.13));
+}
+function ikFrame(g,kind){   /* structure à roulettes 85 x 50 x 205 cm et ses accessoires */
+  const FR=mats.deskFrame,hx=0.425;
+  [-1,1].forEach(s=>{const x=s*(hx-0.015);B(g,FR,x-0.015,x+0.015,0.056,2.05,-0.015,0.015);B(g,FR,x-0.015,x+0.015,0.056,0.086,-0.25,0.25);[-1,1].forEach(k=>castor(g,s*(hx-0.03),k*0.22));});
+  B(g,FR,-hx+0.03,hx-0.03,2.02,2.05,-0.015,0.015);B(g,FR,-hx+0.03,hx-0.03,0.12,0.15,-0.015,0.015);
+  if(kind==='a'||kind==='w')RB(g,mats.acoustic,-0.395,0.395,0.17,2.0,-0.025,0.025,0.012);
+  if(kind==='w'){B(g,mats.white,-0.385,0.385,1.02,1.92,0.025,0.035);B(g,mats.alu,-0.385,0.385,0.99,1.02,0.025,0.075);}
+  if(kind==='s')[0.35,0.8,1.25,1.7].forEach(y=>B(g,FR,-0.395,0.395,y,y+0.02,-0.14,0.14));
+  if(kind==='r'){B(g,FR,-0.395,0.395,0.3,0.32,-0.2,0.2);B(g,FR,-0.395,0.395,1.82,1.84,-0.14,0.14);addCyl(g,mats.steel,0.012,0.012,0.79,0,1.7,0,10).rotation.z=Math.PI/2;}
+}
+function ikBooth(g){   /* cloison fermée 95 x 87 x 155 cm : trois parois et une tablette, ouverture côté +Z */
+  const A=mats.acoustic,hx=0.475,hz=0.435;
+  RB(g,A,-hx,hx,0.03,1.55,-hz,-hz+0.05,0.015);[-1,1].forEach(s=>RB(g,A,s*hx,s*(hx-0.05),0.03,1.55,-hz+0.04,hz,0.015));
+  B(g,mats.deskTop,-hx+0.05,hx-0.05,0.718,0.74,-hz+0.05,-hz+0.5);
+  [-1,1].forEach(s=>B(g,mats.deskFrame,s*(hx-0.025)-0.02,s*(hx-0.025)+0.02,0,0.03,-hz,hz));
+}
+function ikMobileScreen(g){   /* cloison mobile 80 x 150 cm sur roulettes */
+  RB(g,mats.acoustic,-0.4,0.4,0.1,1.5,-0.015,0.015,0.01);
+  [-1,1].forEach(s=>{const x=s*0.3;B(g,mats.deskFrame,x-0.015,x+0.015,0.056,0.08,-0.2,0.2);B(g,mats.deskFrame,x-0.012,x+0.012,0.08,0.12,-0.012,0.012);[-1,1].forEach(k=>castor(g,x,k*0.18));});
+}
+/* canapé modulable : assises de 72 x 72 cm à 42 cm du sol, dossier et accoudoirs à 73 cm */
+function ikLounge(g,n,back,arms){
+  const SF=mats.sofa,m=0.72,w=n*m,hz=0.36;
+  for(let i=0;i<n;i++){const a=-w/2+i*m;RB(g,SF,a+0.004,a+m-0.004,0.2,0.42,-hz,hz,0.04);
+    corners(m/2-0.07,hz-0.07).forEach(c=>B(g,mats.black,a+m/2+c[0]-0.015,a+m/2+c[0]+0.015,0,0.2,c[1]-0.015,c[1]+0.015));
+    if(back)RB(g,SF,a+0.004,a+m-0.004,0.2,0.73,-hz-0.04,-hz+0.1,0.04);}
+  if(arms)[-1,1].forEach(s=>RB(g,SF,s*(w/2-0.1),s*(w/2+0.04),0.2,0.73,-hz-0.04,hz,0.04));
+}
+function ikRoundCoffee(g){   /* table basse ronde de 70 cm */
+  addCyl(g,mats.loungeTop,0.35,0.35,0.03,0,0.405,0,48);addCyl(g,mats.loungeTop,0.3,0.3,0.02,0,0.13,0,48);
+  for(let i=0;i<3;i++){const a=i*2*Math.PI/3;addCyl(g,mats.black,0.014,0.014,0.39,Math.sin(a)*0.29,0.195,Math.cos(a)*0.29,8);}
+}
+{
+  const cm=v=>Math.round(v*100),wxd=s=>cm(s[0])+'×'+cm(s[1]),kk=s=>''+Math.round(s[0]*10)+Math.round(s[1]*10);
+  let add=ikGroup('Bureaux');
+  [[1.2,0.6],[1.2,0.8],[1.4,0.8],[1.6,0.8]].forEach(s=>add('ikMzD'+kk(s),'MITTZON bureau '+wxd(s),'MITTZON '+wxd(s),[s[0],s[1],0.74],g=>ikDesk(g,s[0],s[1],{legs:'four'})));
+  [[1.2,0.8],[1.4,0.8],[1.6,0.8]].forEach(s=>add('ikMzS'+kk(s),'MITTZON bureau assis/debout '+wxd(s),'MITTZON assis/debout '+wxd(s),[s[0],s[1],0],g=>ikDesk(g,s[0],s[1],{ss:true})));
+  [[1.2,0.7],[1.6,0.8]].forEach(s=>{
+    add('ikTrD'+kk(s),'TROTTEN bureau '+wxd(s),'TROTTEN '+wxd(s),[s[0],s[1],0.74],g=>ikDesk(g,s[0],s[1],{legs:'loop'}));
+    add('ikTrS'+kk(s),'TROTTEN bureau assis/debout '+wxd(s),'TROTTEN assis/debout '+wxd(s),[s[0],s[1],0],g=>ikDesk(g,s[0],s[1],{ss:true}));});
+  [[1.2,0.7],[1.6,0.8]].forEach(s=>{
+    add('ikIdD'+kk(s),'IDÅSEN bureau '+wxd(s),'IDÅSEN '+wxd(s),[s[0],s[1],0.74],g=>ikDesk(g,s[0],s[1],{}));
+    add('ikIdS'+kk(s),'IDÅSEN bureau assis/debout '+wxd(s),'IDÅSEN assis/debout '+wxd(s),[s[0],s[1],0],g=>ikDesk(g,s[0],s[1],{ss:true}));});
+
+  add=ikGroup('Tables');
+  [[0.68,0.75],[1.08,0.75],[0.68,1.05],[1.08,1.05]].forEach(s=>add('ikMzC'+cm(s[0])+(s[1]>0.9?'h':''),'MITTZON table de conférence 140×'+cm(s[0])+', hauteur '+cm(s[1])+' cm',
+    'MITTZON conférence 140×'+cm(s[0])+(s[1]>0.9?' haute':''),[1.4,s[0],s[1]],g=>ikTable(g,1.4,s[0],s[1])));
+  add('ikMzCr','MITTZON table de conférence ronde Ø120','MITTZON conférence ronde Ø120',[1.2,1.2,0.75],g=>ikTable(g,1.2,1.2,0.75,{round:true}));
+  add('ikMzFold','MITTZON table pliante à roulettes 140×70','MITTZON pliante à roulettes 140×70',[1.4,0.7,0.75],g=>ikFoldTable(g));
+  add('ikMzLap','MITTZON table pour PC portable à roulettes 66×50','MITTZON PC portable 66×50',[0.66,0.5,0],g=>ikLaptopTable(g));
+
+  add=ikGroup('Sièges');
+  [['ikJarv','JÄRVFJÄLLET chaise de bureau avec accoudoirs','JÄRVFJÄLLET',{back:0.6,head:true,arms:true,sw:0.52}],
+   ['ikMarkus','MARKUS chaise de bureau','MARKUS',{back:0.72,arms:true}],
+   ['ikHatte','HATTEFJÄLL chaise de bureau avec accoudoirs','HATTEFJÄLL',{back:0.5,arms:true}],
+   ['ikFlint','FLINTAN chaise de bureau','FLINTAN',{back:0.48,sw:0.47}],
+   ['ikLang','LÅNGFJÄLL chaise de conférence','LÅNGFJÄLL',{back:0.34,glide:true,conf:true,sh:0.45}],
+   ['ikLangA','LÅNGFJÄLL chaise de conférence avec accoudoirs','LÅNGFJÄLL accoudoirs',{back:0.34,glide:true,conf:true,arms:true,sh:0.45}],
+   ['ikFjall','FJÄLLBERGET fauteuil de conférence à roulettes','FJÄLLBERGET',{back:0.36,conf:true,shell:true,sh:0.45}]]
+    .forEach(c=>add(c[0],c[1],c[2],null,(g,it)=>{place(g,ikChair(c[3]),0,0,(hash(it.id)-0.5)*0.3);}));
+  add('ikToss','TOSSBERG / LÅNGFJÄLL chaise de conférence','TOSSBERG / LÅNGFJÄLL',null,(g,it)=>{place(g,ikLegChair({sw:0.5,sd:0.45,back:0.36}),0,0,(hash(it.id)-0.5)*0.25);});
+  add('ikLakt','LÄKTARE chaise de conférence','LÄKTARE',null,(g,it)=>{place(g,ikLegChair({sw:0.46,sd:0.44,back:0.34,sh:0.47}),0,0,(hash(it.id)-0.5)*0.25);});
+  add('ikLid','LIDKULLEN tabouret assis/debout','LIDKULLEN',null,g=>ikPerch(g));
+  add('ikTroll','TROLLBERGET tabouret assis/debout','TROLLBERGET',null,(g,it)=>{place(g,ikChair({back:0,sh:0.64,sw:0.42,sd:0.38}),0,0,hash(it.id)*6.28);});
+
+  add=ikGroup('Caissons et rangements');
+  add('ikTrPed','TROTTEN caisson 3 tiroirs sur roulettes 34×53×56','TROTTEN caisson à roulettes',[0.34,0.53,0.56],g=>ikCab(g,0.34,0.53,0.56,{cast:true,fronts:DRAWERS3}));
+  add('ikGaPed','GALANT caisson à tiroirs sur roulettes 45×60×55','GALANT caisson à roulettes',[0.45,0.6,0.55],g=>ikCab(g,0.45,0.6,0.55,{cast:true,fronts:DRAWERS3}));
+  add('ikIdPed','IDÅSEN caisson à tiroirs sur roulettes 42×47×61','IDÅSEN caisson à roulettes',[0.42,0.47,0.61],g=>ikCab(g,0.42,0.47,0.61,{cast:true,fronts:DRAWERS3}));
+  [0.75,1.1,1.8].forEach(h=>add('ikTrSl'+cm(h),'TROTTEN élément à portes coulissantes 80×55×'+cm(h),'TROTTEN coulissantes 80×'+cm(h),[0.8,0.55,h],g=>ikCab(g,0.8,0.55,h,{fronts:[[0,1,2,'slide']]})));
+  [1.1,1.73].forEach(h=>add('ikTrCab'+cm(h),'TROTTEN armoire avec portes 70×35×'+cm(h),'TROTTEN armoire 70×'+cm(h),[0.7,0.35,h],g=>ikCab(g,0.7,0.35,h,{legs:0.1})));
+  add('ikGaCab','GALANT armoire avec portes 80×45×120','GALANT armoire 80×120',[0.8,0.45,1.2],g=>ikCab(g,0.8,0.45,1.2));
+  add('ikGaSl','GALANT élément à portes coulissantes 160×45×120','GALANT coulissantes 160×120',[1.6,0.45,1.2],g=>ikCab(g,1.6,0.45,1.2,{fronts:[[0,1,2,'slide']]}));
+  add('ikGaShelf','GALANT étagère 80×45×120','GALANT étagère 80×120',[0.8,0.45,1.2],g=>ikCab(g,0.8,0.45,1.2,{open:2}));
+  add('ikGaDraw','GALANT caisson à tiroirs 80×45×80','GALANT tiroirs 80×80',[0.8,0.45,0.8],g=>ikCab(g,0.8,0.45,0.8,{fronts:DRAWERS3}));
+  add('ikGaFile','GALANT armoire à dossiers 51×45×120','GALANT dossiers 51×120',[0.51,0.45,1.2],g=>ikCab(g,0.51,0.45,1.2,{fronts:DRAWERS3}));
+  add('ikIdCab','IDÅSEN élément avec portes et tiroirs 80×47×119','IDÅSEN portes et tiroirs 80×119',[0.8,0.47,1.19],g=>ikCab(g,0.8,0.47,1.19,{legs:0.1,fronts:[[0,0.2,1,'drawer'],[0.2,0.4,1,'drawer'],[0.4,1,2,'door']]}));
+  add('ikIdTall','IDÅSEN élément haut avec tiroir et portes 45×47×172','IDÅSEN élément haut 45×172',[0.45,0.47,1.72],g=>ikCab(g,0.45,0.47,1.72,{legs:0.1,fronts:[[0,0.14,1,'drawer'],[0.14,0.56,1,'door'],[0.56,1,1,'door']]}));
+  add('ikBekant','BEKANT rangement mobile 41×45×101','BEKANT rangement mobile',[0.41,0.45,1.01],g=>ikCab(g,0.41,0.45,1.01,{cast:true,open:2}));
+
+  add=ikGroup('Cloisons et structures');
+  [0.7,0.9].forEach(w=>add('ikMzScr'+cm(w),'MITTZON cloison acoustique à poser au sol '+cm(w)+'×157','MITTZON cloison au sol '+cm(w)+'×157',[w,0.3,1.57],g=>ikScreen(g,w,1.57)));
+  [0.9,1.65].forEach(w=>add('ikMzDs'+cm(w),'MITTZON cloison acoustique pour bureau '+cm(w)+'×72','MITTZON cloison de bureau '+cm(w)+'×72',null,g=>ikDeskScreen(g,w)));
+  [['a','cloison acoustique','acoustique'],['w','cloison acoustique et tableau blanc','tableau blanc'],['s','tablettes','tablettes'],['r','tringle et tablettes','penderie']]
+    .forEach(c=>add('ikMzFr'+c[0],'MITTZON structure à roulettes 85×205, '+c[1],'MITTZON structure '+c[2],[0.85,0.5,2.05],g=>ikFrame(g,c[0])));
+  add('ikMzBooth','MITTZON cloison fermée 95×87×155','MITTZON cloison fermée',[0.95,0.87,1.55],g=>ikBooth(g));
+  add('ikEilif','EILIF cloison mobile 80×150','EILIF cloison mobile 80×150',[0.8,0.4,1.5],g=>ikMobileScreen(g));
+
+  add=ikGroup('Détente');
+  add('ikLhSeat','LILLEHEM module 1 place 72×72','LILLEHEM module 1 place',[0.72,0.72,0.42],g=>ikLounge(g,1,false,false));
+  add('ikLhChair','LILLEHEM fauteuil 80×76','LILLEHEM fauteuil',[0.8,0.76,0.73],g=>ikLounge(g,1,true,true));
+  add('ikLh2','LILLEHEM canapé 2 places 152×76','LILLEHEM canapé 2 places',[1.52,0.76,0.73],g=>ikLounge(g,2,true,true));
+  add('ikLh3','LILLEHEM canapé 3 places 224×76','LILLEHEM canapé 3 places',[2.24,0.76,0.73],g=>ikLounge(g,3,true,true));
+  add('ikBorg','BORGEBY table basse Ø70','BORGEBY table basse Ø70',[0.7,0.7,0.42],g=>ikRoundCoffee(g));
+}
+
 /* ================= Agencements fixes : cuisine et sanitaires ================= */
 (function fixtures(){
   const g=gFurn;
@@ -928,7 +1167,7 @@ const ptrs=new Map();let down=null,pinch=null;
 canvas.addEventListener('pointerdown',e=>{try{canvas.setPointerCapture(e.pointerId);}catch(x){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   down=ptrs.size===1?{t:performance.now(),moved:0,btn:e.button,mod:e.shiftKey||e.ctrlKey||e.metaKey}:null;pinch=null;
   if(drag&&drag.moved)saveItems();drag=null;
-  if(edit&&mode!=='walk'&&down&&down.btn===0&&!down.mod&&!cam.fly){const h=pickItem(e);if(h){const it=byId(h.id);select(h.id);drag={id:h.id,y:h.point.y,ox:it.x-h.point.x,oz:it.z-h.point.z,pre:JSON.stringify(items),moved:false};}}});
+  if(edit&&mode!=='walk'&&down&&down.btn===0&&!down.mod&&!cam.fly){const h=pickItem(e);if(h){const it=byId(h.id);select(h.id);drag={id:h.id,y:h.point.y,ox:it.x-h.point.x,oz:it.z-h.point.z,pre:snapItems(),moved:false};}}});
 canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;if(cam.fly)return;
   if(drag&&ptrs.size===1){if(down)down.moved+=Math.abs(dx)+Math.abs(dy);if(!down||down.moved>=5)dragTo(e);return;}
   if(ptrs.size===1){if(down)down.moved+=Math.abs(dx)+Math.abs(dy);
@@ -985,6 +1224,7 @@ function pick(e){
 /* ================= Étiquettes ================= */
 const LABELS=[['Accueil',5.0,1.55,10.9],['Open space',4.9,1.25,4.5],['Salle de conférence',11.0,1.5,2.1],['Coin détente',11.9,1.3,9.2],['Cuisine',11.9,1.45,13.5],['Impression et reliure',7.9,1.45,11.6],['Local de rangement',7.0,0.8,13.2],['WC',1.75,0.9,13.0],['WC',3.4,0.9,13.2],['Escalier',0.9,-0.6,5.6],['Ascenseur',0.55,1.9,1.05]];
 const labBox=$('#labels'), labEls=LABELS.map(l=>{const s=document.createElement('span');s.textContent=l[0];labBox.appendChild(s);return s;}), v3=new T.Vector3();
+const confLabel=()=>{const l=LABELS[2];l[1]=state.confRot?W-2.1:11.0;l[3]=state.confRot?W-11.0:2.1;};
 function updateLabels(){
   if(!state.labels||mode==='walk')return;const w=stage.clientWidth,h=stage.clientHeight;
   LABELS.forEach((l,i)=>{v3.set(l[1],l[2],l[3]).project(camera);const ok=v3.z<1&&Math.abs(v3.x)<0.98&&Math.abs(v3.y)<0.96;
@@ -1061,10 +1301,12 @@ function dragTo(e){
 /* --- annuler / rétablir --- */
 const hist={u:[],r:[]};
 function histBtns(){$('#undo').disabled=!hist.u.length;$('#redo').disabled=!hist.r.length;}
-function pushUndo(pre){if(curVar){curVar=null;renderVariants();}hist.u.push(pre||JSON.stringify(items));if(hist.u.length>80)hist.u.shift();hist.r.length=0;histBtns();}
-function restore(js){items=cleanItems(JSON.parse(js))||[];nextId=maxId()+1;selId=null;rebuildItems();saveItems();histBtns();if(curVar){curVar=null;renderVariants();}}
-function undo(){if(!hist.u.length)return;hist.r.push(JSON.stringify(items));restore(hist.u.pop());}
-function redo(){if(!hist.r.length)return;hist.u.push(JSON.stringify(items));restore(hist.r.pop());}
+function pushUndo(pre){if(curVar){curVar=null;renderVariants();}hist.u.push(pre||snapItems());if(hist.u.length>80)hist.u.shift();hist.r.length=0;histBtns();}
+function snapItems(){return JSON.stringify({k:state.confRot?1:0,i:items});}
+function restore(js){const o=JSON.parse(js),old=Array.isArray(o),k=old?state.confRot:!!o.k;items=cleanItems(old?o:o.i)||[];nextId=maxId()+1;selId=null;
+  if(k!==state.confRot){state.confRot=k;syncConf();segRefresh.forEach(f=>f());save();}rebuildItems();saveItems();histBtns();if(curVar){curVar=null;renderVariants();}}
+function undo(){if(!hist.u.length)return;hist.r.push(snapItems());restore(hist.u.pop());}
+function redo(){if(!hist.r.length)return;hist.u.push(snapItems());restore(hist.r.pop());}
 /* --- actions sur le meuble sélectionné --- */
 const editBar=$('#editbar'), editBtns=[$('#edit-btn'),$('#edit-toggle')];
 const HINT_EDIT='Glisser un meuble pour le déplacer · cliquer pour le sélectionner · touche R pour tourner, Suppr pour supprimer · glisser à côté pour tourner la vue';
@@ -1112,6 +1354,7 @@ let framed=true;try{framed=window.self!==window.top;}catch(e){}
 function encodeConfig(){
   const c={};COLOR_KEYS.forEach(k=>{c[k]=state[k];});
   const o={v:1,c:c,p:state.floorPattern,g:state.glass,h:state.deskHigh?1:0,i:items.map(it=>{const a=[it.t,it.x,it.z,it.r];if(it.len)a.push(it.len);return a;})};
+  if(state.confRot)o.cr=1;
   return btoa(JSON.stringify(o)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 function decodeConfig(txt){
@@ -1125,7 +1368,7 @@ function loadConfig(d,withColors){
     if(o.c&&typeof o.c==='object')COLOR_KEYS.forEach(k=>{const v=o.c[k];if(validVal(v)&&(KEY_INFO[k].pal==='finish'||v[0]==='#'))state[k]=v;});
     if(o.p==='plain'||o.p==='tiles')state.floorPattern=o.p;if(o.g==='clear'||o.g==='opaque')state.glass=o.g;
   }
-  state.deskHigh=!!o.h;
+  state.deskHigh=!!o.h;state.confRot=!!o.cr;
   items=d.items;nextId=maxId()+1;selId=null;
 }
 function applyConfig(txt){const d=decodeConfig(txt);pushUndo();loadConfig(d);syncAll();save();saveItems();}
@@ -1137,14 +1380,17 @@ if(!framed&&location.hash.indexOf('#c=')===0){
 editBtns.forEach(b=>b.addEventListener('click',()=>setEdit(!edit)));
 $('#ed-rot90').addEventListener('click',()=>rotSel(-90));$('#ed-rotl').addEventListener('click',()=>rotSel(15));$('#ed-rotr').addEventListener('click',()=>rotSel(-15));
 $('#ed-dup').addEventListener('click',dupSel);$('#ed-del').addEventListener('click',removeSel);
+const chipRow=keys=>{const row=document.createElement('div');row.className='chips';
+  keys.forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=TYPES[t].chip||TYPES[t].name;if(TYPES[t].chip)b.title=TYPES[t].name;b.addEventListener('click',()=>addItem(t));row.appendChild(b);});return row;};
 [['Postes de travail',['desk','chair','pedestal']],['Réunion et accueil',['confTable','meetChair','reception','printerUnit']],['Rangement',['lowCabinet','tallCabinet','rack']],
  ['Détente',['sofa','sofa2','coffeeTable','highTable','stool','acousticScreen','planter','plantPot','babyfoot','arcade']],
  ['Énergie solaire',['luna7','luna14','luna21','sigen8','sigen16','sigen24','inverter']]].forEach(c=>{
-  const h=document.createElement('p');h.className='cat';h.textContent=c[0];const row=document.createElement('div');row.className='chips';
-  c[1].forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=TYPES[t].name;b.addEventListener('click',()=>addItem(t));row.appendChild(b);});
-  $('#catalog').appendChild(h);$('#catalog').appendChild(row);});
+  const h=document.createElement('p');h.className='cat';h.textContent=c[0];$('#catalog').appendChild(h);$('#catalog').appendChild(chipRow(c[1]));});
+{const h=document.createElement('p');h.className='cat';h.textContent='IKEA · bureau et coworking';$('#catalog').appendChild(h);
+ IKEA_CAT.forEach(c=>{const d=document.createElement('details');d.className='catgrp';const sm=document.createElement('summary');sm.textContent=c.title;
+  const n=document.createElement('span');n.className='cnt';n.textContent=c.keys.length+' modèles';sm.appendChild(n);d.appendChild(sm);d.appendChild(chipRow(c.keys));$('#catalog').appendChild(d);});}
 $('#undo').addEventListener('click',undo);$('#redo').addEventListener('click',redo);
-$('#layout-reset').addEventListener('click',()=>{pushUndo();items=defaultItems();nextId=maxId()+1;selId=null;rebuildItems();saveItems();});
+$('#layout-reset').addEventListener('click',()=>{pushUndo();items=defaultItems();if(state.confRot)confTurnItems(false);nextId=maxId()+1;selId=null;rebuildItems();saveItems();});
 const cfgMsg=t=>{const m=$('#cfg-msg');m.textContent=t;clearTimeout(cfgMsg.timer);cfgMsg.timer=setTimeout(()=>{m.textContent='';},6000);};
 const cfgBox=on=>{$('#cfg-box').hidden=!on;$('#cfg-open').setAttribute('aria-expanded',String(on));};
 $('#cfg-open').addEventListener('click',()=>cfgBox($('#cfg-box').hidden));
@@ -1266,10 +1512,12 @@ function bindSeg(id,get,set){const btns=document.querySelectorAll('#'+id+' butto
 const segRefresh=[
   bindSeg('seg-floorPattern',()=>state.floorPattern,v=>{state.floorPattern=v;applyValue('floor');}),
   bindSeg('seg-glass',()=>state.glass,v=>{state.glass=v;smartT.goal=v==='opaque'?1:0;if(reduced){smartT.v=smartT.goal;applySmart();}invalidate();}),
-  bindSeg('seg-deskHigh',()=>state.deskHigh,v=>{state.deskHigh=v==='true';rebuildItems();})
+  bindSeg('seg-deskHigh',()=>state.deskHigh,v=>{state.deskHigh=v==='true';rebuildItems();}),
+  bindSeg('seg-confRot',()=>state.confRot,v=>{const nv=v==='true';if(nv===state.confRot)return;pushUndo();confTurnItems(state.confRot);state.confRot=nv;syncConf();rebuildItems();saveItems();})
 ];
+function syncConf(){buildConf();confLabel();buildPartitions();}
 document.querySelectorAll('#seg-mode button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v==='walk')setMode('walk',()=>Object.assign(cam.wg,WALKS.accueil));else setMode(b.dataset.v);}));
-document.querySelectorAll('#views button').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.view;if(v==='overview')setMode('orbit');else setMode('walk',()=>Object.assign(cam.wg,WALKS[v]));}));
+document.querySelectorAll('#views button').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.view;if(v==='overview')setMode('orbit');else setMode('walk',()=>Object.assign(cam.wg,v==='conf'&&state.confRot?lookFrom(W-3.3,W-8.72,W-0.5,1.35,W-13.0):WALKS[v]));}));
 const cutEl=$('#cut'), cutOut=$('#cut-out');
 const cutText=()=>state.cut>=2.65?'Entières':state.cut.toFixed(1).replace('.',',')+' m';
 cutEl.addEventListener('input',()=>{state.cut=+cutEl.value;cutOut.textContent=cutText();if(mode!=='walk')buildPartitions();save();});
@@ -1282,10 +1530,10 @@ function syncAll(){
   COLOR_KEYS.forEach(k=>{applyValue(k);refreshRow(k);});segRefresh.forEach(f=>f());
   cutEl.value=state.cut;cutOut.textContent=cutText();chkCeil.checked=state.ceilingOn;chkLab.checked=state.labels;chkExt.checked=state.extras;
   smartT.goal=state.glass==='opaque'?1:0;if(reduced)smartT.v=smartT.goal;applySmart();
-  labBox.style.display=(state.labels&&mode!=='walk')?'':'none';buildPartitions();rebuildItems();
+  labBox.style.display=(state.labels&&mode!=='walk')?'':'none';buildConf();confLabel();buildPartitions();rebuildItems();
 }
 document.querySelectorAll('#themes button').forEach(b=>b.addEventListener('click',()=>{const t=THEMES[b.dataset.themeId];COLOR_KEYS.forEach(k=>{state[k]=(k in t)?t[k]:DEF[k];});state.floorPattern=DEF.floorPattern;syncAll();save();}));
-$('#reset').addEventListener('click',()=>{state=Object.assign({},DEF);syncAll();save();setMode('orbit');});
+$('#reset').addEventListener('click',()=>{const k=state.confRot;state=Object.assign({},DEF);state.confRot=k;syncAll();save();setMode('orbit');});
 $('#copy').addEventListener('click',()=>{
   const lines=COLOR_KEYS.map(k=>{const v=state[k],n=nameOf(k,v);return KEY_INFO[k].label+' : '+(v[0]==='#'&&n!==v.toUpperCase()?n+' ('+v.toUpperCase()+')':n);});
   lines.splice(1,0,'Motif de la moquette : '+(state.floorPattern==='tiles'?'dalles 50 × 50':'unie'));
