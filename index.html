@@ -568,9 +568,9 @@ const texOf=src=>{const img=new Image(),t=new T.Texture(img);t.colorSpace=T.SRGB
 /* ================= Salle de conférence : parois vitrées, tableau blanc et écran =================
    La salle se décrit par u (distance au pignon, le mur de droite du plan) et v (distance au mur du haut).
    D'origine, son grand côté longe le mur du haut. Pivotée de 90°, u et v s'échangent : le grand côté longe le pignon ;
-   le tableau blanc reste sur le grand mur, l'écran reste sur le pignon et la porte sur la petite paroi vitrée. */
+   le tableau blanc reste sur le mur du haut (devenu le petit mur), l'écran sur le pignon et la porte sur la petite paroi vitrée. */
 const gConf=grp(), gConfN=grp(gN), gConfE=grp(gE);
-const CONF={uW:W-(X(1129.5)+X(1136.5))/2,vS:(Z(413.5)+Z(422.5))/2,vEnd:Z(422.5),da:Z(305.5),db:Z(389.5),uA:W-X(1129.5),uB:W-X(1136.5),H:2.6};
+const CONF={uW:W-(X(1129.5)+X(1136.5))/2,vS:(Z(413.5)+Z(422.5))/2,vEnd:Z(422.5),da:Z(305.5),db:Z(389.5),uA:W-X(1129.5),uB:W-X(1136.5),vIn:Z(413.5),H:2.6};
 const tvMat=(function(){
   const tvc=document.createElement('canvas');tvc.width=1024;tvc.height=580;const tg=tvc.getContext('2d');
   const tvTex=new T.CanvasTexture(tvc);tvTex.colorSpace=T.SRGBColorSpace;
@@ -594,15 +594,15 @@ function buildConf(){
     if(i<n){const u2=0.02+(C.uA-0.04)*(i+1)/n;lg(mats.smart,u+0.02,u2-0.02,0.045,H-0.045,0.012,{noCast:true});}}
   const dw=C.db-C.da-0.02;
   doorLeaf(gConf,R?{hinge:[W-C.db+0.01,C.uW],dir:[1,0],swing:[0,-1],width:dw,angle:1.35,glass:true}:{hinge:[W-C.uW,C.db-0.01],dir:[0,-1],swing:[1,0],width:dw,angle:1.35,glass:true});
-  /* peinture tableau blanc sur le grand mur extérieur, percée au droit des fenêtres ; s court le long du mur */
-  const s0=R?0:W-C.uB,s1=R?C.uB:W,y0=0.1,y1=2.6,sh=new T.Shape();sh.moveTo(s0,y0);sh.lineTo(s1,y0);sh.lineTo(s1,y1);sh.lineTo(s0,y1);sh.closePath();
-  (R?winE:winN).forEach(c=>{if(c-0.41<s0+0.05||c+0.41>s1-0.05)return;
+  /* peinture tableau blanc sur le mur du haut dans les deux orientations, percée au droit de la fenêtre ;
+     salle pivotée, elle s'arrête à la grande paroi vitrée (le dessin garde la même place sur le mur) */
+  const x0=W-C.uB,s0=R?W-C.vIn:x0,s1=W,y0=0.1,y1=2.6,sh=new T.Shape();sh.moveTo(s0,y0);sh.lineTo(s1,y0);sh.lineTo(s1,y1);sh.lineTo(s0,y1);sh.closePath();
+  winN.forEach(c=>{if(c-0.41<s0+0.05||c+0.41>s1-0.05)return;
     const hole=new T.Path();hole.moveTo(c-0.41,WIN_Y0-0.04);hole.lineTo(c-0.41,WIN_Y1+0.01);hole.lineTo(c+0.41,WIN_Y1+0.01);hole.lineTo(c+0.41,WIN_Y0-0.04);hole.closePath();sh.holes.push(hole);});
-  boardTex.repeat.set(1/(s1-s0),1/(y1-y0));boardTex.offset.set(-s0/(s1-s0),-y0/(y1-y0));
-  const wb=new T.Mesh(new T.ShapeGeometry(sh),mats.whiteboard);wb.receiveShadow=true;
-  if(R){wb.rotation.y=-Math.PI/2;wb.position.x=W-0.004;gConfE.add(wb);B(gConfE,AL,W-0.07,W-0.004,0.86,0.88,s0+0.4,s1-0.4,{noCast:true});}
-  else{wb.position.z=0.004;gConfN.add(wb);B(gConfN,AL,s0+0.4,s1-0.4,0.86,0.88,0.004,0.07,{noCast:true});}
-  /* écran TV sur le pignon dans les deux orientations ; salle pivotée, il est centré sur l'axe de la salle, par-dessus la peinture tableau blanc */
+  boardTex.repeat.set(1/(s1-x0),1/(y1-y0));boardTex.offset.set(-x0/(s1-x0),-y0/(y1-y0));
+  const wb=new T.Mesh(new T.ShapeGeometry(sh),mats.whiteboard);wb.receiveShadow=true;wb.position.z=0.004;gConfN.add(wb);
+  B(gConfN,AL,s0+0.4,s1-0.4,0.86,0.88,0.004,0.07,{noCast:true});
+  /* écran TV sur le pignon dans les deux orientations ; salle pivotée, il est centré sur l'axe de la salle */
   const tw=1.66,th=0.94,ty=1.5,tz=R?C.uW/2:2.84,scr=new T.Mesh(cached('tvScr',()=>new T.PlaneGeometry(tw,th)),tvMat);
   B(gConfE,mats.black,W-0.06,W-0.004,ty-th/2-0.014,ty+th/2+0.014,tz-tw/2-0.014,tz+tw/2+0.014,{noCast:true});scr.position.set(W-0.0615,ty,tz);scr.rotation.y=-Math.PI/2;gConfE.add(scr);
   invalidate();
