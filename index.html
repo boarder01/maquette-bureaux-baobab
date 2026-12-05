@@ -32,6 +32,7 @@ button,input{font:inherit;color:inherit}
 #c:active{cursor:grabbing}
 #c.editing{cursor:default}
 #c.editing:active{cursor:move}
+#c.posing,#c.posing:active{cursor:crosshair}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #labels span{position:absolute;transform:translate(-50%,-50%);font:600 12px/1 var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--ink);background:var(--hud);border:1px solid var(--line);padding:4px 7px 3px;border-radius:4px;white-space:nowrap}
 .hud{position:absolute;pointer-events:none}
@@ -112,6 +113,9 @@ button,input{font:inherit;color:inherit}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button,.btn{background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;font-weight:500}
 .chips button:hover,.btn:hover{border-color:var(--accent)}
+.chips button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pose-msg{margin:0}
+.pose-msg.on{color:var(--accent);font-weight:600}
 .opt{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .opt .seg{background:var(--chip)}
 .opt .seg button{padding:7px 10px;font-size:13px}
@@ -351,10 +355,10 @@ const CONTROLS={
 };
 const COLOR_KEYS=[]; const KEY_INFO={};
 Object.keys(CONTROLS).forEach(sec=>CONTROLS[sec].forEach(c=>{COLOR_KEYS.push(c[0]);KEY_INFO[c[0]]={label:c[1],pal:c[2],sec:sec};}));
-const DEF={floor:'#5d656c',floorPattern:'tiles',wallN:'#f4f3ef',wallE:'#f4f3ef',wallW:'#f4f3ef',wallS:'#f4f3ef',partition:'#f4f3ef',ceiling:'#f4f3ef',
-  confTable:'wood:oak',confChair:'#33373b',deskTop:'wood:oakLight',deskFrame:'#f2f2f0',chair:'#33373b',counterFront:'#4f91cd',counterTop:'wood:oakLight',storage:'#f2f2f0',door:'#f2f2f0',
-  sofa:'#2f5d73',acoustic:'#8d9399',loungeTop:'wood:oakLight',stool:'#33373b',kitchenFront:'#3d4247',kitchenTop:'wood:oakLight',
-  glass:'clear',cut:1.5,ceilingOn:true,labels:true,extras:true,deskHigh:false,confRot:false};
+const DEF={floor:'#9aa0a5',floorPattern:'plain',wallN:'#f4f3ef',wallE:'#4f91cd',wallW:'#f4f3ef',wallS:'#f4f3ef',partition:'#d3d6d8',ceiling:'#f4f3ef',
+  confTable:'wood:oakLight',confChair:'#33373b',deskTop:'wood:oakLight',deskFrame:'#1d1f22',chair:'#33373b',counterFront:'#3d4247',counterTop:'wood:oakLight',storage:'#f2f2f0',door:'#f2f2f0',
+  sofa:'#9db39b',acoustic:'#8d9399',loungeTop:'wood:oakLight',stool:'#33373b',kitchenFront:'#3d4247',kitchenTop:'wood:oakLight',
+  glass:'clear',cut:2.8,ceilingOn:true,labels:false,extras:true,deskHigh:false,confRot:true};
 const THEMES={
   baobab:{},
   nature:{floor:'#b7a58c',wallE:'#9db39b',partition:'#e9e4da',deskTop:'wood:birch',chair:'#3e5c4b',counterFront:'#3e5c4b',counterTop:'wood:oak',confTable:'wood:oakLight',confChair:'#8d9399',storage:'wood:birch',sofa:'#c9775a',loungeTop:'wood:oak',stool:'#3e5c4b',kitchenFront:'#e9e4da',kitchenTop:'wood:oak'},
@@ -762,15 +766,16 @@ function buildConf(){
   B(gConfE,mats.black,W-0.06,W-0.004,ty-th/2-0.014,ty+th/2+0.014,tz-tw/2-0.014,tz+tw/2+0.014,{noCast:true});scr.position.set(W-0.0615,ty,tz);scr.rotation.y=-Math.PI/2;gConfE.add(scr);
   invalidate();
 }
-/* ce qui se trouve dans la salle (table, chaises…) pivote avec elle : symétrie par rapport à la diagonale de l'angle */
-function confTurnItems(fromRot){
-  const du=fromRot?CONF.vS:CONF.uW,dv=fromRot?CONF.uW:CONF.vS;
-  items.forEach(it=>{const u=W-it.x,v=it.z;if(u<=0||u>=du-0.03||v<=0||v>=dv-0.03)return;
+/* ce qui se trouve dans la salle (table, chaises…) pivote avec elle : symétrie par rapport à la diagonale de l'angle.
+   Ce qui occupait la place qu'elle prend passe à celle qu'elle libère : deux pivotements ramènent ainsi chaque meuble à sa place. */
+function confTurnItems(){
+  const a=Math.max(CONF.uW,CONF.vS)-0.03,b=Math.min(CONF.uW,CONF.vS)-0.03;
+  items.forEach(it=>{const u=W-it.x,v=it.z;if(u<=0||v<=0||u>=a||v>=a||(u>=b&&v>=b))return;
     it.x=Math.round((W-v)*1000)/1000;it.z=Math.round(u*1000)/1000;it.r=(((-it.r-90)%360)+360)%360;});
 }
 
 /* ================= Cloisons (reconstruites selon la hauteur de coupe) ================= */
-let mode='orbit', edit=false, drag=null, marq=null, clip=[], clipN=0;
+let mode='orbit', edit=false, drag=null, marq=null, clip=[], clipN=0, pose=null;
 const sel=new Set();
 const effCut=()=>(mode==='walk'||state.cut>=2.65)?null:state.cut;
 function buildPartitions(){
@@ -1157,6 +1162,14 @@ function ikFrame(g,kind){   /* structure à roulettes 85 x 50 x 205 cm et ses ac
   if(kind==='s')[0.35,0.8,1.25,1.7].forEach(y=>B(g,FR,-0.395,0.395,y,y+0.02,-0.14,0.14));
   if(kind==='r'){B(g,FR,-0.395,0.395,0.3,0.32,-0.2,0.2);B(g,FR,-0.395,0.395,1.82,1.84,-0.14,0.14);addCyl(g,mats.steel,0.012,0.012,0.79,0,1.7,0,10).rotation.z=Math.PI/2;}
 }
+function ikPlanter(g){   /* jardinière acoustique 100 x 42 x 123 cm à roulettes : caisson habillé de tissu, bac de 84 x 28 cm en partie haute */
+  const hx=0.5,hz=0.21,h=1.23;
+  corners(hx-0.07,hz-0.07).forEach(c=>castor(g,c[0],c[1]));
+  RB(g,mats.acoustic,-hx,hx,0.058,h-0.03,-hz,hz,0.02);
+  B(g,mats.white,-hx,hx,h-0.03,h,-hz,-0.14);B(g,mats.white,-hx,hx,h-0.03,h,0.14,hz);B(g,mats.white,-hx,-0.42,h-0.03,h,-0.14,0.14);B(g,mats.white,0.42,hx,h-0.03,h,-0.14,0.14);
+  B(g,mats.soil,-0.42,0.42,h-0.05,h-0.045,-0.14,0.14,{noCast:true});
+  plant(g,0,h-0.05,0,64,0.35,0.72,[0.74,0.2]);
+}
 function ikBooth(g){   /* cloison fermée 95 x 87 x 155 cm : trois parois et une tablette, ouverture côté +Z */
   const A=mats.acoustic,hx=0.475,hz=0.435;
   RB(g,A,-hx,hx,0.03,1.55,-hz,-hz+0.05,0.015);[-1,1].forEach(s=>RB(g,A,s*hx,s*(hx-0.05),0.03,1.55,-hz+0.04,hz,0.015));
@@ -1233,6 +1246,7 @@ function ikRoundCoffee(g){   /* table basse ronde de 70 cm */
   [['a','cloison acoustique','acoustique'],['w','cloison acoustique et tableau blanc','tableau blanc'],['s','tablettes','tablettes'],['r','tringle et tablettes','penderie']]
     .forEach(c=>add('ikMzFr'+c[0],'MITTZON structure à roulettes 85×205, '+c[1],'MITTZON structure '+c[2],[0.85,0.5,2.05],g=>ikFrame(g,c[0])));
   add('ikMzBooth','MITTZON cloison fermée 95×87×155','MITTZON cloison fermée',[0.95,0.87,1.55],g=>ikBooth(g));
+  add('ikMzPlant','MITTZON jardinière acoustique à roulettes 100×42×123','MITTZON jardinière acoustique',[1.0,0.42,1.23],g=>ikPlanter(g));
   add('ikEilif','EILIF cloison mobile 80×150','EILIF cloison mobile 80×150',[0.8,0.4,1.5],g=>ikMobileScreen(g));
 
   add=ikGroup('Détente');
@@ -1243,8 +1257,26 @@ function ikRoundCoffee(g){   /* table basse ronde de 70 cm */
   add('ikBorg','BORGEBY table basse Ø70','BORGEBY table basse Ø70',[0.7,0.7,0.42],g=>ikRoundCoffee(g));
 }
 
+/* ================= Objets à poser sur un meuble =================
+   onTop : l'objet n'a pas de hauteur propre, il repose sur le meuble qui se trouve dessous (au sol s'il n'y en a pas).
+   'back' : se range au bord arrière du plateau, tourné vers le siège ; 'point' : se pose à l'endroit cliqué. */
+function deskPrinter(g){   /* multifonction de bureau 44 x 40 x 29 cm, façade côté +Z */
+  const PR=mats.printer,K=mats.black;
+  addRB(g,PR,0.44,0.2,0.4,0,0.1,0,0.014);
+  B(g,K,-0.212,0.212,0.2,0.212,-0.192,0.192,{noCast:true});
+  addRB(g,PR,0.44,0.07,0.36,0,0.247,-0.02,0.014);
+  B(g,K,-0.15,0.15,0.282,0.292,-0.16,-0.03,{noCast:true});
+  B(g,K,-0.18,0.18,0.02,0.07,0.196,0.203,{noCast:true});
+  B(g,K,-0.15,0.15,0.105,0.16,0.19,0.203,{noCast:true});
+  B(g,mats.white,-0.105,0.105,0.108,0.112,0.13,0.27,{noCast:true});
+  addBox(g,K,0.13,0.008,0.07,0.13,0.225,0.178).rotation.x=0.5;
+  addBox(g,mats.screen,0.06,0.004,0.045,0.115,0.231,0.181).rotation.x=0.5;
+}
+TYPES.scr32={name:'Écran incurvé 32 pouces',chip:'Écran incurvé 32″',onTop:'back',build:g=>{monitor(g,0,0,0,0).userData.extra=false;}};
+TYPES.printer={name:'Imprimante',onTop:'point',build:g=>deskPrinter(g)};
+
 /* ================= Budget IKEA : total des meubles IKEA présents dans l'aménagement =================
-   Prix TTC en CHF relevés sur ikea.com/ch le 4 décembre 2026, hors promotions : [prix, finition ou version à ce prix].
+   Prix TTC en CHF relevés sur ikea.com/ch le 4 décembre 2026 (jardinière MITTZON : le 5), hors promotions : [prix, finition ou version à ce prix].
    null : prix non relevé (taille ou modèle sans prix affiché), le meuble n'entre pas dans le total. */
 const IKEA_PRICE={
   ikMzD126:[189,'blanc'],ikMzD128:[209,'blanc'],ikMzD146:null,ikMzD148:[279,'plaqué noyer/noir'],ikMzD168:[299,'plaqué noyer/noir'],
@@ -1259,7 +1291,7 @@ const IKEA_PRICE={
   ikTrCab110:[169,'blanc'],ikTrCab173:[279,'blanc'],ikGaCab:[249,'blanc'],ikGaSl:[699,'blanc'],ikGaShelf:[179,'blanc'],ikGaDraw:[599,'plaqué frêne teinté noir'],
   ikGaFile:[349,'blanc'],ikIdCab:[399,'vert foncé'],ikIdTall:[329,'gris foncé'],ikBekant:[299,'maille/noir'],
   ikMzScr70:[199,'Gunnared beige'],ikMzScr90:[229,'Gunnared beige'],ikMzDs90:[129,'Gunnared beige'],ikMzDs165:[179,'Gunnared beige'],
-  ikMzFra:[269,'Gunnared beige/blanc'],ikMzFrw:[369,'Gunnared beige/blanc'],ikMzFrs:[179,'blanc'],ikMzFrr:[129,'blanc'],ikMzBooth:[499,'beige/blanc'],ikEilif:null,
+  ikMzFra:[269,'Gunnared beige/blanc'],ikMzFrw:[369,'Gunnared beige/blanc'],ikMzFrs:[179,'blanc'],ikMzFrr:[129,'blanc'],ikMzBooth:[499,'beige/blanc'],ikMzPlant:[329,'Gunnared beige'],ikEilif:null,
   ikLhSeat:[234,'Gunnared gris foncé, pieds bois'],ikLhChair:[349,'Vissle beige, pieds bois'],ikLh2:[499,'Vissle beige, pieds bois'],ikLh3:[833,'Gunnared gris foncé, pieds bois'],ikBorg:[129,'noir']};
 const chf=v=>{const s=v.toFixed(2).split('.');return s[0].replace(/\B(?=(\d{3})+(?!\d))/g,'’')+'.'+s[1];};
 function budgetRows(){
@@ -1358,7 +1390,7 @@ function setMode(m,after,dur){
     if(after)after();if(m==='walk')Object.assign(cam.w,cam.wg);},dur);
   if(effCut()!==prevCut)buildPartitions();
   document.querySelectorAll('#seg-mode button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===m)));
-  $('#hint').textContent=edit?HINT_EDIT:HINTS[m];$('#labels').style.display=(state.labels&&m!=='walk')?'':'none';invalidate();
+  $('#hint').textContent=edit?HINT_EDIT:HINTS[m];$('#labels').style.display=(state.labels&&m!=='walk')?'':'none';invalidate();if(pose)setPose(m==='walk'?null:pose);
 }
 function pan(dx,dy){const o=cam.og,k=o.r*2*Math.tan(camera.fov*Math.PI/360)/Math.max(200,stage.clientHeight),c=Math.cos(o.th),s=Math.sin(o.th),up=1/Math.max(0.35,Math.cos(o.ph));
   o.tx=clamp(o.tx+(-c*dx-s*dy*up)*k,-3,W+3);o.tz=clamp(o.tz+(s*dx-c*dy*up)*k,-3,D+3);}
@@ -1369,7 +1401,7 @@ canvas.addEventListener('pointerdown',e=>{try{canvas.setPointerCapture(e.pointer
   down=ptrs.size===1?{t:performance.now(),moved:0,btn:e.button,mod:e.shiftKey||e.ctrlKey||e.metaKey}:null;pinch=null;
   if(drag&&drag.moved)saveItems();drag=null;
   marqEnd(false);
-  if(edit&&mode!=='walk'&&down&&down.btn===0&&!cam.fly){
+  if(edit&&!pose&&mode!=='walk'&&down&&down.btn===0&&!cam.fly){
     if(e.shiftKey)marq={x:e.clientX,y:e.clientY};
     else if(!down.mod){const h=pickItem(e);if(h){if(!sel.has(h.id))setSel([h.id]);startDrag(h);}}}});
 canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;if(cam.fly)return;
@@ -1416,6 +1448,7 @@ function stepCamera(dt){
 const ray=new T.Raycaster(), ndc=new T.Vector2();
 const shown=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true;};
 function pick(e){
+  if(pose){const hp=pickItem(e);if(hp)poseClick(hp,e.shiftKey);return;}
   if(edit&&mode!=='walk'){const hi=pickItem(e);if(e.shiftKey||e.ctrlKey||e.metaKey){if(hi)toggleSel(hi.id);}else setSel(hi?[hi.id]:[]);return;}
   ptrRay(e);
   const hits=ray.intersectObjects(scene.children,true);
@@ -1439,8 +1472,10 @@ function updateLabels(){
 
 /* ================= Aménagement : éléments, sélection, déplacement ================= */
 const ITEM_STORE=STORE+'-meubles-v3', ITEM_STORE_V2=STORE+'-meubles-v2', ITEM_STORE_V1=STORE+'-meubles';
-/* disposition par défaut : aménagement retenu le 4 décembre 2026 (8 postes de travail, babyfoot, batteries près de l'escalier) */
-const DEFAULT_LAYOUT=[["desk",4.377,1.408,270],["desk",4.377,3.207,270],["desk",5.374,1.408,90],["desk",5.374,3.207,90],["desk",4.4,5.0,270],["desk",5.4,5.0,90],["desk",10.026,5.965,270],["desk",11.0,5.95,90],["confTable",11.0,2.2,0],["meetChair",10.437,1.23,0],["meetChair",10.975,1.23,0],["meetChair",11.587,1.23,0],["meetChair",12.1,1.2,0],["meetChair",10.458,2.947,180],["meetChair",10.996,2.947,180],["meetChair",11.608,2.947,180],["meetChair",12.273,2.947,180],["reception",5.031,11.002,0],["lowCabinet",5.876,11.898,0],["printerUnit",7.898,11.65,0],["tallCabinet",13.251,5.163,0],["planter",9.578,9.103,0],["sofa",11.977,9.208,0],["coffeeTable",11.321,9.791,0],["highTable",10.85,12.5,45],["highTable",12.642,12.652,45],["stool",10.268,12.051,0],["stool",11.213,12.062,0],["stool",10.232,12.953,0],["stool",11.207,13.027,0],["stool",12.167,12.183,0],["stool",13.122,12.188,0],["stool",12.146,13.085,0],["stool",13.122,13.153,0],["rack",5.078,14.381,0,1.41],["rack",8.388,14.381,0,2.5],["plantPot",1.35,0.5,0],["babyfoot",6.55,7.95,315],["acousticScreen",12.0,8.05,0],["luna14",2.75,11.95,0],["sigen24",0.85,11.95,0],["luna7",0.129,11.3,270],["sigen16",0.132,9.95,270]];
+/* disposition par défaut : aménagement relevé le 5 décembre 2026 (8 postes assis-debout MITTZON, salle de conférence pivotée, batteries près de l'escalier) */
+const DEFAULT_LAYOUT=[["ikMzS168",8.5,1.95,0],["ikMzS168",8.5,2.75,0],["ikMzS168",3.8,1.95,0],["ikMzS168",3.8,2.75,0],["ikMzS168",5.55,1.95,0],["ikMzS168",5.55,2.75,0],["ikMzScr90",4,4.9,0],["ikMzScr90",4.9,4.9,0],["ikMzScr90",5.8,4.9,0],["ikMzS168",5.2,5.75,270],["ikMzS168",4.4,5.75,270],["ikTrPed",7.65,2.7,0],["ikTrPed",7.65,2.15,180],["ikTrPed",6.4,2.7,0],["ikTrPed",6.4,2.15,180],["ikTrPed",2.95,2.65,0],["ikTrPed",2.95,2.1,180],["ikJarv",5.9,5.9,285],["ikJarv",8.5,3.4,195],["ikJarv",4.05,3.25,195],["ikJarv",5.4,3.2,195],["ikJarv",3.65,5.65,90],["ikJarv",8.45,1.15,15],["ikJarv",5.5,1.25,15],["ikJarv",4.1,1.35,15],["ikMzC68h",11.9,12.6,0],["ikLh3",11.6,8.65,0],["ikLh2",13.1,10.1,270],["ikBorg",11.7,9.8,0],["ikLhChair",10.1,9.75,90],["ikMzScr90",12.15,7.85,0],["ikMzScr90",13.05,7.85,0],["ikMzScr90",11.25,7.85,0],["ikMzScr90",10.35,7.85,0],["ikMzScr90",8.75,5.05,0],["plantPot",8.7,5.8,0],["ikTroll",12.25,12.05,0],["ikTroll",11.55,12.05,0],["ikTroll",12.25,13.15,0],["ikTroll",11.65,13.2,0],["ikMzBooth",13,5.7,0],["planter",9.15,9.1,0],["rack",9,14.4,0,1.5],["rack",7.65,14.411,0,1.5],["rack",7.95,12.35,180,1.5],["rack",5.1,14.411,0,1.5],["rack",6.45,12.35,180,1.5],["rack",4.95,12.35,180,1.5],["rack",4.55,13.35,90,1.5],["ikMzScr90",4.65,2.85,270],["ikMzScr90",4.65,1.95,270],["ikGaSl",4.85,6.8,0],["reception",4.95,10.85,0],["ikTrSl75",12.85,7.45,180],["ikTrSl75",12.05,7.45,180],["ikTrSl75",11.25,7.45,180],["ikTrSl75",10.45,7.45,180],["ikMzC108",11.45,3.25,90],["ikMzC108",11.45,1.85,90],["ikGaSl",7.3,11.8,180],["ikTrPed",4.4,6.2,270],["ikTrPed",4.95,6.2,90],["ikIdPed",13.15,8.65,0],["ikGaSl",4.85,4.6,180],["ikGaSl",4.7,0.225,0],["ikGaCab",8.75,4.8,180],["ikLakt",12.4,3.4,285],["ikLakt",12.4,2.75,285],["ikLakt",12.35,2.1,285],["ikLakt",12.3,1.45,285],["ikLakt",10.5,1.55,105],["ikLakt",10.5,2.2,105],["ikLakt",10.55,2.85,105],["ikLakt",10.6,3.5,105],["luna21",2.7,11.9,0],["luna14",0.129,11.15,270],["sigen24",0.8,11.95,0],["sigen8",0.132,9.95,270],["ikGaCab",8.3,0.225,0]];
+/* table et chaises de conférence de la première maquette, pour la reprise des dispositions enregistrées à l'époque */
+const LEGACY_CONF=[["confTable",11.0,2.2,0],["meetChair",10.437,1.23,0],["meetChair",10.975,1.23,0],["meetChair",11.587,1.23,0],["meetChair",12.1,1.2,0],["meetChair",10.458,2.947,180],["meetChair",10.996,2.947,180],["meetChair",11.608,2.947,180],["meetChair",12.273,2.947,180]];
 function defaultItems(){return DEFAULT_LAYOUT.map((a,i)=>{const it={id:i+1,t:a[0],x:a[1],z:a[2],r:a[3]};if(a[4])it.len=a[4];return it;});}
 function cleanItems(arr){
   if(!Array.isArray(arr))return null;const out=[],seen={};let auto=0;
@@ -1457,7 +1492,7 @@ function migrateV1(list){
   const old=[1274,1328,1379,1437,1500].map(px=>[X(px),Z(153)-0.03]).concat([1274,1330,1381,1439,1502].map(px=>[X(px),Z(310)+0.03]));
   const tb=list.filter(i=>i.t==='confTable'&&near(i,tcx,tcz)&&i.r===0)[0],ch=list.filter(i=>i.t==='meetChair'&&old.some(o=>near(i,o[0],o[1])));
   if(!tb||ch.length!==10)return list;
-  const keep=list.filter(i=>i!==tb&&ch.indexOf(i)<0),fresh=defaultItems().filter(i=>i.t==='confTable'||i.t==='meetChair');
+  const keep=list.filter(i=>i!==tb&&ch.indexOf(i)<0),fresh=LEGACY_CONF.map(a=>({id:0,t:a[0],x:a[1],z:a[2],r:a[3]}));
   let id=keep.reduce((m,i)=>Math.max(m,i.id),0);fresh.forEach(i=>{i.id=++id;});return keep.concat(fresh);
 }
 /* disposition enregistrée avant l'ajout du paravent phonique : il est posé derrière le canapé d'angle, où que celui-ci se trouve */
@@ -1485,14 +1520,33 @@ function buildItem(it){
   line.position.set(ct.x,ct.y+0.015,ct.z);line.renderOrder=999;line.visible=sel.has(it.id);line.raycast=function(){};g.userData.sel=line;g.add(line);
   g.position.set(it.x,0,it.z);g.rotation.y=it.r*Math.PI/180;gItems.add(g);itemObj.set(it.id,g);return g;
 }
-function rebuildItems(){clearGroup(gItems);itemObj.clear();items.forEach(buildItem);applyExtras();updateEditBar();updateBudget();invalidate();}
+function rebuildItems(){clearGroup(gItems);itemObj.clear();items.forEach(buildItem);seatAll();applyExtras();updateEditBar();updateBudget();invalidate();}
 function clampItem(it){
   const g=itemObj.get(it.id);if(!g)return;const b=g.userData.lb,a=it.r*Math.PI/180,c=Math.cos(a),s=Math.sin(a);let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
   [[b.min.x,b.min.z],[b.max.x,b.min.z],[b.max.x,b.max.z],[b.min.x,b.max.z]].forEach(p=>{const wx=it.x+p[0]*c+p[1]*s,wz=it.z-p[0]*s+p[1]*c;x0=Math.min(x0,wx);x1=Math.max(x1,wx);z0=Math.min(z0,wz);z1=Math.max(z1,wz);});
   if(x1-x0<W){if(x0<0)it.x-=x0;else if(x1>W)it.x-=x1-W;}if(z1-z0<D){if(z0<0)it.z-=z0;else if(z1>D)it.z-=z1-D;}
   it.x=Math.round(it.x*1000)/1000;it.z=Math.round(it.z*1000)/1000;
 }
-function placeItem(it){const g=itemObj.get(it.id);if(g){g.position.set(it.x,0,it.z);g.rotation.y=it.r*Math.PI/180;}invalidate();}
+function placeItem(it){const g=itemObj.get(it.id);if(g){g.position.set(it.x,g.position.y,it.z);g.rotation.y=it.r*Math.PI/180;}invalidate();}
+/* --- objets posés : hauteur et meuble porteur, relevés par un rayon vertical --- */
+const isTop=it=>!!TYPES[it.t].onTop, downRay=new T.Raycaster(), DOWN=new T.Vector3(0,-1,0), seatPt=new T.Vector3();
+function under(x,z,list){
+  downRay.set(seatPt.set(x,3.3,z),DOWN);const hits=downRay.intersectObjects(list,true);
+  for(let i=0;i<hits.length;i++){let o=hits[i].object,skip=!!o.isInstancedMesh,id=null;
+    for(;o;o=o.parent){if(o.userData.extra)skip=true;if(o.userData.itemId!==undefined){id=o.userData.itemId;break;}}
+    if(!skip&&id!==null)return{y:Math.round(hits[i].point.y*1000)/1000,id:id};}
+  return{y:0,id:null};
+}
+function seatAll(){
+  const tops=items.filter(isTop);if(!tops.length)return;
+  const list=[];items.forEach(it=>{if(!isTop(it)){const g=itemObj.get(it.id);if(g)list.push(g);}});
+  gItems.updateMatrixWorld(true);
+  tops.forEach(it=>{const g=itemObj.get(it.id);if(!g)return;const u=under(it.x,it.z,list);g.position.y=u.y;g.userData.on=u.id;});
+  invalidate();
+}
+/* objets posés sur les meubles de la liste : ils les suivent quand on les déplace, tourne, copie ou supprime */
+const riders=list=>{const ids=new Set(list.map(i=>i.id));return items.filter(i=>{const g=itemObj.get(i.id);return isTop(i)&&!ids.has(i.id)&&!!g&&ids.has(g.userData.on);});};
+const withRiders=list=>list.concat(riders(list));
 function ptrRay(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,camera);}
 function pickItem(e){
   ptrRay(e);const hits=ray.intersectObjects(gItems.children,true);
@@ -1503,10 +1557,10 @@ function pickItem(e){
 function moveGroup(ids,target){
   const list=ids.map(byId).filter(Boolean);let cx=0,cz=0;
   list.forEach(it=>{const t=target(it.id);it.x=t[0];it.z=t[1];clampItem(it);const ex=it.x-t[0],ez=it.z-t[1];if(Math.abs(ex)>Math.abs(cx))cx=ex;if(Math.abs(ez)>Math.abs(cz))cz=ez;it.x=t[0];it.z=t[1];});
-  list.forEach(it=>{it.x=Math.round((it.x+cx)*1000)/1000;it.z=Math.round((it.z+cz)*1000)/1000;placeItem(it);});
+  list.forEach(it=>{it.x=Math.round((it.x+cx)*1000)/1000;it.z=Math.round((it.z+cz)*1000)/1000;placeItem(it);});seatAll();
 }
 function startDrag(h){
-  const st=new Map();sel.forEach(id=>{const it=byId(id);if(it)st.set(id,[it.x,it.z]);});
+  const st=new Map();withRiders(selItems()).forEach(it=>st.set(it.id,[it.x,it.z]));
   drag={id:h.id,ids:Array.from(st.keys()),st:st,y:h.point.y,px:h.point.x,pz:h.point.z,dx:0,dz:0,pre:snapItems(),moved:false};
 }
 function dragTo(e){
@@ -1555,7 +1609,45 @@ function setEdit(on){
   if(on&&mode==='walk')setMode('top');
   edit=on;drag=null;if(!on)select(null);
   editBtns.forEach(b=>b.setAttribute('aria-pressed',String(on)));canvas.classList.toggle('editing',on);
-  $('#hint').textContent=on?HINT_EDIT:HINTS[mode];updateEditBar();invalidate();
+  $('#hint').textContent=on?HINT_EDIT:HINTS[mode];updateEditBar();invalidate();if(pose)setPose(on?pose:null);
+}
+/* --- pose d'un objet sur un meuble : choisir l'objet dans le catalogue, puis cliquer le meuble --- */
+const SEAT_RE=/^(chair|meetChair|stool|ikJarv|ikMarkus|ikHatte|ikFlint|ikLang|ikLangA|ikFjall|ikToss|ikLakt|ikLid|ikTroll)$/;
+const POSE_IDLE='Choisir l\'objet, puis cliquer dans la maquette le meuble qui le reçoit.';
+function setPose(t){
+  pose=t||null;canvas.classList.toggle('posing',!!pose);
+  document.querySelectorAll('#catalog button[data-pose]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pose===pose)));
+  const m=$('#pose-msg');if(m){m.textContent=pose?'Cliquer maintenant dans la maquette le meuble qui reçoit l\'objet · Maj+clic pour en poser plusieurs · Échap pour annuler':POSE_IDLE;m.classList.toggle('on',!!pose);}
+  $('#hint').textContent=pose?'Cliquer le meuble qui reçoit « '+TYPES[pose].name+' » · Maj+clic pour en poser plusieurs · Échap pour annuler':(edit?HINT_EDIT:HINTS[mode]);invalidate();
+}
+function startPose(t){
+  if(pose===t){setPose(null);return;}
+  if(!edit)setEdit(true);select(null);setPose(t);
+}
+/* pose l'objet t sur le meuble sup, au plus près du point (px, pz) */
+function poseOn(t,sup,px,pz){
+  const g=itemObj.get(sup.id);if(!g||items.length>=400)return null;
+  const b=g.userData.lb,cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2,hx=(b.max.x-b.min.x)/2,hz=(b.max.z-b.min.z)/2;
+  const a=sup.r*Math.PI/180,c=Math.cos(a),s=Math.sin(a),loc=(x,z)=>[(x-sup.x)*c-(z-sup.z)*s-cx,(x-sup.x)*s+(z-sup.z)*c-cz];
+  let p=loc(px,pz),lx=p[0],lz=p[1],r=sup.r;
+  if(TYPES[t].onTop==='back'){
+    /* côté de l'utilisateur : celui du siège le plus proche devant ou derrière le plateau ; sans siège, l'écran se met du côté cliqué */
+    let side=0,best=1e9;
+    items.forEach(o=>{if(!SEAT_RE.test(o.t))return;const q=loc(o.x,o.z);if(Math.abs(q[0])>hx+0.3||Math.abs(q[1])<=hz-0.15||Math.abs(q[1])>hz+1)return;
+      const d=Math.abs(q[0]-lx)+Math.abs(q[1])*0.2;if(d<best){best=d;side=q[1]>0?1:-1;}});
+    if(!side)side=lz>0.02?-1:1;
+    const mx=Math.max(0,hx-0.38);lx=Math.abs(lx)<0.15?0:clamp(lx,-mx,mx);lz=-side*Math.max(0,hz-0.2);r=turn(sup.r,side>0?0:180);
+  }else{const mx=Math.max(0,hx-0.25),mz=Math.max(0,hz-0.23);lx=clamp(lx,-mx,mx);lz=clamp(lz,-mz,mz);}
+  /* meuble à plusieurs niveaux (comptoir d'accueil) : si la place calculée n'est pas à la hauteur du point cliqué, l'objet reste où l'on a cliqué */
+  g.updateMatrixWorld(true);const yc=under(px,pz,[g]).y,yb=under(sup.x+(lx+cx)*c+(lz+cz)*s,sup.z-(lx+cx)*s+(lz+cz)*c,[g]).y;
+  if(yc>0&&Math.abs(yb-yc)>0.02){lx=p[0];lz=p[1];}
+  lx+=cx;lz+=cz;pushUndo();
+  const it={id:nextId++,t:t,x:Math.round((sup.x+lx*c+lz*s)*1000)/1000,z:Math.round((sup.z-lx*s+lz*c)*1000)/1000,r:r};
+  items.push(it);buildItem(it);clampItem(it);placeItem(it);seatAll();saveItems();setSel([it.id]);return it;
+}
+function poseClick(h,keep){
+  let sup=byId(h.id);if(sup&&isTop(sup)){const g=itemObj.get(sup.id);sup=g&&g.userData.on!=null?byId(g.userData.on):null;}
+  if(!sup)return;const t=pose;if(!keep)setPose(null);poseOn(t,sup,h.point.x,h.point.z);
 }
 function addItem(t){
   pushUndo();let x,z;
@@ -1566,9 +1658,9 @@ function addItem(t){
   items.push(it);buildItem(it);clampItem(it);placeItem(it);applyExtras();saveItems();if(!edit)setEdit(true);select(it.id);
 }
 function removeSel(){
-  if(!sel.size)return;pushUndo();
-  sel.forEach(id=>{const g=itemObj.get(id);if(g){gItems.remove(g);g.traverse(o=>{if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose();});itemObj.delete(id);}});
-  items=items.filter(i=>!sel.has(i.id));setSel([]);saveItems();
+  if(!sel.size)return;pushUndo();const kill=new Set(withRiders(selItems()).map(i=>i.id));
+  kill.forEach(id=>{const g=itemObj.get(id);if(g){gItems.remove(g);g.traverse(o=>{if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose();});itemObj.delete(id);}});
+  items=items.filter(i=>!kill.has(i.id));setSel([]);seatAll();saveItems();
 }
 const turn=(r,d)=>(((r+d)%360)+360)%360;
 /* copies décalées de off mètres, sélectionnées à la place des originaux */
@@ -1576,27 +1668,28 @@ function addCopies(src,off){
   const ids=[];src.forEach(c=>{if(!Object.prototype.hasOwnProperty.call(TYPES,c.t)||items.length>=400)return;const it={id:nextId++,t:c.t,x:c.x+off,z:c.z+off,r:c.r};if(c.len)it.len=c.len;items.push(it);buildItem(it);ids.push(it.id);});
   moveGroup(ids,id=>{const it=byId(id);return[it.x,it.z];});applyExtras();saveItems();setSel(ids);
 }
-function dupSel(){const list=selItems();if(!list.length)return;pushUndo();addCopies(list,0.4);}
-function copySel(){const list=selItems();if(!list.length)return false;clip=list.map(c=>{const o={t:c.t,x:c.x,z:c.z,r:c.r};if(c.len)o.len=c.len;return o;});clipN=0;updateEditBar();return true;}
+function dupSel(){const list=withRiders(selItems());if(!list.length)return;pushUndo();addCopies(list,0.4);}
+function copySel(){const list=withRiders(selItems());if(!list.length)return false;clip=list.map(c=>{const o={t:c.t,x:c.x,z:c.z,r:c.r};if(c.len)o.len=c.len;return o;});clipN=0;updateEditBar();return true;}
 function cutSel(){if(!copySel())return;clipN=-1;removeSel();}   /* le premier collage après un couper revient à la place d'origine */
 function pasteClip(){if(!clip.length)return;pushUndo();clipN++;if(!edit)setEdit(true);addCopies(clip,0.5*clipN);}
 /* un meuble tourne sur lui-même ; plusieurs meubles tournent d'un bloc autour de leur centre commun */
 function rotSel(d){
-  const list=selItems();if(!list.length)return;pushUndo();
-  if(list.length===1){const o=list[0];o.r=turn(o.r,d);clampItem(o);placeItem(o);}
+  const list=selItems();if(!list.length)return;pushUndo();const all=withRiders(list);
+  if(all.length===1){const o=all[0];o.r=turn(o.r,d);clampItem(o);placeItem(o);seatAll();}
   else{let cx=0,cz=0;list.forEach(it=>{cx+=it.x;cz+=it.z;});cx/=list.length;cz/=list.length;const a=d*Math.PI/180,c=Math.cos(a),sn=Math.sin(a),tg=new Map();
-    list.forEach(it=>{const x=it.x-cx,z=it.z-cz;tg.set(it.id,[cx+x*c+z*sn,cz-x*sn+z*c]);it.r=turn(it.r,d);});moveGroup(list.map(i=>i.id),id=>tg.get(id));}
+    all.forEach(it=>{const x=it.x-cx,z=it.z-cz;tg.set(it.id,[cx+x*c+z*sn,cz-x*sn+z*c]);it.r=turn(it.r,d);});moveGroup(all.map(i=>i.id),id=>tg.get(id));}
   saveItems();
 }
 function nudgeSel(dx,dz,first){
-  const list=selItems();if(!list.length)return;if(first)pushUndo();
-  if(list.length===1){const o=list[0];o.x=Math.round((o.x+dx)*20)/20;o.z=Math.round((o.z+dz)*20)/20;clampItem(o);placeItem(o);}
+  const list=withRiders(selItems());if(!list.length)return;if(first)pushUndo();
+  if(list.length===1){const o=list[0];o.x=Math.round((o.x+dx)*20)/20;o.z=Math.round((o.z+dz)*20)/20;clampItem(o);placeItem(o);seatAll();}
   else moveGroup(list.map(i=>i.id),id=>{const it=byId(id);return[it.x+dx,it.z+dz];});
   saveItems();
 }
 const textSelected=()=>{try{return String(window.getSelection())!=='';}catch(e){return false;}};
 function editKey(e){
   const k=(e.key||'').toLowerCase(),mod=e.ctrlKey||e.metaKey;
+  if(pose&&k==='escape'){setPose(null);return true;}
   if(mod&&k==='z'){if(e.shiftKey)redo();else undo();return true;}
   if(mod&&k==='y'){redo();return true;}
   if(mod&&k==='a'){setSel(items.map(i=>i.id));return true;}
@@ -1651,16 +1744,18 @@ document.addEventListener('keydown',e=>{if(!edit||e.target===canvas||e.defaultPr
  [MOD+'+C, '+MOD+'+X, '+MOD+'+V','copier, couper, coller'],[MOD+'+D','dupliquer'],['Suppr','supprimer'],['R, Maj+R','tourner de 15°'],['Flèches','déplacer de 5 cm, de 25 cm avec Maj'],
  [MOD+'+Z, '+MOD+'+Maj+Z','annuler, rétablir']].forEach(k=>{const li=document.createElement('li'),b=document.createElement('b');b.textContent=k[0];li.appendChild(b);li.appendChild(document.createTextNode(' : '+k[1]));$('#keys-list').appendChild(li);});
 const chipRow=keys=>{const row=document.createElement('div');row.className='chips';
-  keys.forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=TYPES[t].chip||TYPES[t].name;if(TYPES[t].chip)b.title=TYPES[t].name+(IKEA_PRICE[t]?' · CHF '+chf(IKEA_PRICE[t][0]):'');b.addEventListener('click',()=>addItem(t));row.appendChild(b);});return row;};
+  keys.forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=TYPES[t].chip||TYPES[t].name;if(TYPES[t].chip)b.title=TYPES[t].name+(IKEA_PRICE[t]?' · CHF '+chf(IKEA_PRICE[t][0]):'');if(TYPES[t].onTop){b.dataset.pose=t;b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>startPose(t));}else b.addEventListener('click',()=>addItem(t));row.appendChild(b);});return row;};
 [['Postes de travail',['desk','chair','pedestal']],['Réunion et accueil',['confTable','meetChair','reception','printerUnit']],['Rangement',['lowCabinet','tallCabinet','rack']],
  ['Détente',['sofa','sofa2','coffeeTable','highTable','stool','acousticScreen','planter','plantPot','babyfoot','arcade']],
  ['Énergie solaire',['luna7','luna14','luna21','sigen8','sigen16','sigen24','inverter']]].forEach(c=>{
-  const h=document.createElement('p');h.className='cat';h.textContent=c[0];$('#catalog').appendChild(h);$('#catalog').appendChild(chipRow(c[1]));});
+  const h=document.createElement('p');h.className='cat';h.textContent=c[0];$('#catalog').appendChild(h);$('#catalog').appendChild(chipRow(c[1]));
+  if(c[0]==='Postes de travail'){const h2=document.createElement('p'),n=document.createElement('p');h2.className='cat';h2.textContent='À poser sur un meuble';n.className='sub pose-msg';n.id='pose-msg';n.textContent=POSE_IDLE;
+    $('#catalog').appendChild(h2);$('#catalog').appendChild(n);$('#catalog').appendChild(chipRow(['scr32','printer']));}});
 {const h=document.createElement('p');h.className='cat';h.textContent='IKEA · bureau et coworking';$('#catalog').appendChild(h);
  IKEA_CAT.forEach(c=>{const d=document.createElement('details');d.className='catgrp';const sm=document.createElement('summary');sm.textContent=c.title;
   const n=document.createElement('span');n.className='cnt';n.textContent=c.keys.length+' modèles';sm.appendChild(n);d.appendChild(sm);d.appendChild(chipRow(c.keys));$('#catalog').appendChild(d);});}
 $('#undo').addEventListener('click',undo);$('#redo').addEventListener('click',redo);
-$('#layout-reset').addEventListener('click',()=>{pushUndo();items=defaultItems();if(state.confRot)confTurnItems(false);nextId=maxId()+1;sel.clear();rebuildItems();saveItems();});
+$('#layout-reset').addEventListener('click',()=>{pushUndo();items=defaultItems();if(state.confRot!==DEF.confRot)confTurnItems(DEF.confRot);nextId=maxId()+1;sel.clear();rebuildItems();saveItems();});
 const cfgMsg=t=>{const m=$('#cfg-msg');m.textContent=t;clearTimeout(cfgMsg.timer);cfgMsg.timer=setTimeout(()=>{m.textContent='';},6000);};
 const cfgBox=on=>{$('#cfg-box').hidden=!on;$('#cfg-open').setAttribute('aria-expanded',String(on));};
 $('#cfg-open').addEventListener('click',()=>cfgBox($('#cfg-box').hidden));
