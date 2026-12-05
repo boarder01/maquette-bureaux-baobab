@@ -228,14 +228,14 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:0}
     </div>
   </details>
   <details class="grp" open>
-    <summary>Budget IKEA</summary>
+    <summary>Budget mobilier</summary>
     <div class="grp-body">
-      <p class="sub" id="bud-empty">Aucun meuble IKEA dans l'aménagement pour l'instant. Le total se calcule dès que vous en ajoutez depuis « IKEA · bureau et coworking ».</p>
+      <p class="sub" id="bud-empty">Aucun meuble chiffré dans l'aménagement pour l'instant. Le total se calcule dès que vous en ajoutez depuis « IKEA · bureau et coworking » ou « Autres fournisseurs ».</p>
       <ul class="budlist" id="bud-list"></ul>
       <div class="budtotal" id="bud-total" hidden><span id="bud-count"></span><strong id="bud-sum"></strong></div>
       <p class="status" id="bud-miss" hidden></p>
       <div class="chips"><button type="button" id="bud-copy" disabled>Copier la liste</button></div>
-      <p class="sub">Prix TTC relevés sur ikea.com/ch le 4 décembre 2026, hors promotions, livraison et montage. Chaque prix vaut pour la finition indiquée ; une autre finition peut coûter plus ou moins.</p>
+      <p class="sub">Prix relevés sur ikea.com/ch le 4 décembre 2026 (TTC), sur leondo.ch et topregal.ch le 5, hors promotions, livraison et montage. Chaque prix vaut pour la finition indiquée ; une autre finition peut coûter plus ou moins.</p>
       <p id="bud-msg" class="status" role="status"></p>
     </div>
   </details>
@@ -1070,6 +1070,20 @@ function ikDesk(g,w,d,o){
     if(o.ss)B(g,mats.black,hx-0.32,hx-0.2,u-0.02,u,hz-0.004,hz+0.012,{noCast:true});   /* commande de hauteur */
   }
 }
+function ikGamerDesk(g){   /* bureau gamer 180 x 80 cm, noir : plateau réglable, structure arrière de 72 cm (rail à trois supports d'écran, panneau perforé, crochet pour casque) */
+  const h=state.deskHigh?1.05:0.74,hx=0.9,hz=0.4,K=mats.black,FR=mats.frame,u=h-0.025;
+  B(g,K,-hx,hx,u,h,-hz,hz);
+  [-1,1].forEach(s=>{const x=s*(hx-0.2);B(g,FR,x-0.04,x+0.04,0,0.025,-hz+0.05,hz-0.05);
+    B(g,FR,x-0.045,x+0.045,0.025,0.56,-0.035,0.035);B(g,FR,x-0.034,x+0.034,0.56,u-0.04,-0.026,0.026);B(g,FR,x-0.03,x+0.03,u-0.04,u,-hz+0.07,hz-0.07);
+    B(g,FR,x-0.02,x+0.02,h,h+0.72,-hz+0.03,-hz+0.07);});
+  B(g,FR,-hx+0.24,hx-0.24,u-0.045,u-0.005,-0.035,0.035);
+  B(g,K,-hx+0.3,hx-0.3,u-0.11,u-0.03,-hz+0.1,-hz+0.22,{noCast:true});
+  B(g,K,hx-0.32,hx-0.2,u-0.02,u,hz-0.004,hz+0.012,{noCast:true});
+  B(g,FR,-hx+0.1,hx-0.1,h+0.38,h+0.42,-hz+0.035,-hz+0.065);
+  [-0.6,0,0.6].forEach(x=>{B(g,FR,x-0.02,x+0.02,h+0.37,h+0.43,-hz+0.065,-hz+0.12);B(g,K,x-0.06,x+0.06,h+0.34,h+0.46,-hz+0.12,-hz+0.128);});
+  B(g,K,-hx+0.22,hx-0.22,h+0.5,h+0.72,-hz+0.045,-hz+0.055);
+  B(g,FR,hx-0.31,hx-0.25,h+0.655,h+0.675,-hz+0.055,-hz+0.13,{noCast:true});B(g,FR,hx-0.31,hx-0.25,h+0.655,h+0.7,-hz+0.12,-hz+0.13,{noCast:true});
+}
 function ikTable(g,w,d,h,o){
   const FR=mats.deskFrame,u=h-0.025,hx=w/2,hz=d/2;
   if(o&&o.round){
@@ -1149,9 +1163,9 @@ function ikScreen(g,w,h){   /* cloison acoustique à poser au sol : panneau de 8
   RB(g,mats.acoustic,-w/2,w/2,0.04,h,-0.04,0.04,0.02);
   [-1,1].forEach(s=>{const x=s*(w/2-0.12);B(g,mats.deskFrame,x-0.025,x+0.025,0,0.012,-0.15,0.15);B(g,mats.deskFrame,x-0.012,x+0.012,0.012,0.05,-0.02,0.02);});
 }
-function ikDeskScreen(g,w){   /* cloison de 72 cm fixée au bureau par des équerres, pour un plateau à 74 cm */
-  RB(g,mats.acoustic,-w/2,w/2,0.49,1.21,-0.04,0.04,0.02);
-  [-1,1].forEach(s=>B(g,mats.deskFrame,s*(w/2-0.15)-0.02,s*(w/2-0.15)+0.02,0.69,0.718,0.04,0.13));
+function ikDeskScreen(g,w){   /* cloison de 72 cm fixée au chant du plateau par des équerres (côté +Z) ; y = 0 est le dessus du plateau : l'objet se pose à la hauteur du bureau */
+  RB(g,mats.acoustic,-w/2,w/2,-0.25,0.47,-0.04,0.04,0.02);
+  [-1,1].forEach(s=>B(g,mats.deskFrame,s*(w/2-0.15)-0.02,s*(w/2-0.15)+0.02,-0.05,-0.022,0.04,0.13));
 }
 function ikFrame(g,kind){   /* structure à roulettes 85 x 50 x 205 cm et ses accessoires */
   const FR=mats.deskFrame,hx=0.425;
@@ -1203,6 +1217,7 @@ function ikRoundCoffee(g){   /* table basse ronde de 70 cm */
   [[1.2,0.7],[1.6,0.8]].forEach(s=>{
     add('ikIdD'+kk(s),'IDÅSEN bureau '+wxd(s),'IDÅSEN '+wxd(s),[s[0],s[1],0.74],g=>ikDesk(g,s[0],s[1],{}));
     add('ikIdS'+kk(s),'IDÅSEN bureau assis/debout '+wxd(s),'IDÅSEN assis/debout '+wxd(s),[s[0],s[1],0],g=>ikDesk(g,s[0],s[1],{ss:true}));});
+  add('ikMalS','MÅLOMRÅDE bureau gamer assis/debout avec bras d\'écran 180×80','MÅLOMRÅDE gamer assis/debout 180×80',[1.8,0.8,0],g=>ikGamerDesk(g));TYPES.ikMalS.front=true;
 
   add=ikGroup('Tables');
   [[0.68,0.75],[1.08,0.75],[0.68,1.05],[1.08,1.05]].forEach(s=>add('ikMzC'+cm(s[0])+(s[1]>0.9?'h':''),'MITTZON table de conférence 140×'+cm(s[0])+', hauteur '+cm(s[1])+' cm',
@@ -1242,7 +1257,7 @@ function ikRoundCoffee(g){   /* table basse ronde de 70 cm */
 
   add=ikGroup('Cloisons et structures');
   [0.7,0.9].forEach(w=>add('ikMzScr'+cm(w),'MITTZON cloison acoustique à poser au sol '+cm(w)+'×157','MITTZON cloison au sol '+cm(w)+'×157',[w,0.3,1.57],g=>ikScreen(g,w,1.57)));
-  [0.9,1.65].forEach(w=>add('ikMzDs'+cm(w),'MITTZON cloison acoustique pour bureau '+cm(w)+'×72','MITTZON cloison de bureau '+cm(w)+'×72',null,g=>ikDeskScreen(g,w)));
+  [0.9,1.65].forEach(w=>{add('ikMzDs'+cm(w),'MITTZON cloison acoustique pour bureau '+cm(w)+'×72','MITTZON cloison de bureau '+cm(w)+'×72',null,g=>ikDeskScreen(g,w));Object.assign(TYPES['ikMzDs'+cm(w)],{onTop:'edge',pw:w});});
   [['a','cloison acoustique','acoustique'],['w','cloison acoustique et tableau blanc','tableau blanc'],['s','tablettes','tablettes'],['r','tringle et tablettes','penderie']]
     .forEach(c=>add('ikMzFr'+c[0],'MITTZON structure à roulettes 85×205, '+c[1],'MITTZON structure '+c[2],[0.85,0.5,2.05],g=>ikFrame(g,c[0])));
   add('ikMzBooth','MITTZON cloison fermée 95×87×155','MITTZON cloison fermée',[0.95,0.87,1.55],g=>ikBooth(g));
@@ -1257,9 +1272,38 @@ function ikRoundCoffee(g){   /* table basse ronde de 70 cm */
   add('ikBorg','BORGEBY table basse Ø70','BORGEBY table basse Ø70',[0.7,0.7,0.42],g=>ikRoundCoffee(g));
 }
 
+/* ================= Autres fournisseurs : le nom porte la référence de la boutique ================= */
+function slatWall(g){   /* cloison acoustique à lamelles 125 x 190 cm, double face (18 + 18 mm), sur deux pieds à roulettes */
+  const hx=0.625,y0=0.1,y1=1.9,K=mats.black,WD=mats.gameWood;
+  B(g,K,-hx+0.004,hx-0.004,y0+0.004,y1-0.004,-0.011,0.011);
+  B(g,WD,-hx,hx,y1-0.03,y1,-0.02,0.02);B(g,WD,-hx,hx,y0,y0+0.03,-0.02,0.02);B(g,WD,-hx,-hx+0.02,y0+0.03,y1-0.03,-0.02,0.02);B(g,WD,hx-0.02,hx,y0+0.03,y1-0.03,-0.02,0.02);
+  const n=30,p=(2*hx-0.04)/n;
+  for(let i=0;i<n;i++){const x=-hx+0.02+p*(i+0.5);[-1,1].forEach(k=>B(g,WD,x-p*0.33,x+p*0.33,y0+0.03,y1-0.03,k*0.011,k*0.02,{noCast:true}));}
+  [-1,1].forEach(k=>{const x=k*(hx-0.2);B(g,K,x-0.02,x+0.02,0.056,0.1,-0.22,0.22);[-1,1].forEach(q=>castor(g,x,q*0.2));});
+}
+function phoneBooth(g){   /* cabine acoustique 1 personne 100 x 90 x 235 cm : porte vitrée de 83 cm côté +Z, tablette de 75 x 28 cm, siège haut, plafonnier */
+  const hx=0.5,hz=0.45,H=2.348,t=0.053,y0=0.06,a=y0+0.11,b=H-0.16,K=mats.black,F=mats.acoustic,dx0=-hx+0.0845,dx1=dx0+0.831;
+  corners(hx-0.08,hz-0.08).forEach(c=>castor(g,c[0],c[1]));
+  B(g,K,-hx,hx,y0,a,-hz,hz);B(g,K,-hx,hx,b,H,-hz,hz);B(g,K,-hx,hx,a,b,-hz,-hz+t);
+  [-1,1].forEach(k=>{B(g,K,k*hx,k*(hx-t),a,b,-hz+t,hz);B(g,F,k*(hx-t),k*(hx-t-0.012),a,b,-hz+t+0.012,hz-t,{noCast:true});});
+  B(g,F,-hx+t,hx-t,a,b,-hz+t,-hz+t+0.012,{noCast:true});B(g,F,-hx+t,hx-t,a,a+0.008,-hz+t,hz-0.03,{noCast:true});
+  B(g,K,-hx+t,dx0,a,b,hz-t,hz);B(g,K,dx1,hx-t,a,b,hz-t,hz);
+  B(g,K,dx0,dx0+0.03,a,b,hz-0.045,hz-0.005);B(g,K,dx1-0.03,dx1,a,b,hz-0.045,hz-0.005);B(g,K,dx0+0.03,dx1-0.03,a,a+0.03,hz-0.045,hz-0.005);B(g,K,dx0+0.03,dx1-0.03,b-0.03,b,hz-0.045,hz-0.005);
+  B(g,mats.glass,dx0+0.03,dx1-0.03,a+0.03,b-0.03,hz-0.03,hz-0.02,{noCast:true});
+  B(g,mats.steel,dx1-0.075,dx1-0.055,1.0,1.35,hz-0.005,hz+0.03,{noCast:true});
+  B(g,mats.white,-0.375,0.375,1.03,1.055,-hz+t+0.012,-hz+t+0.292);
+  addCyl(g,K,0.2,0.2,0.02,0,a+0.018,0.03,20);addCyl(g,mats.steel,0.022,0.022,0.52,0,a+0.28,0.03,10);addRB(g,mats.chair,0.38,0.06,0.3,0,a+0.57,0.03,0.025);
+  const ring=new T.Mesh(ringGeoS,mats.steel);ring.rotation.x=Math.PI/2;ring.position.set(0,a+0.21,0.03);g.add(ring);
+  B(g,mats.white,-0.3,0.3,b-0.006,b,-0.25,0.25,{noCast:true});
+}
+TYPES.leoWall={name:'Cloison acoustique à lamelles, chêne huilé 125×190 · leondo.ch réf. L5080006',chip:'Cloison à lamelles chêne 125×190',dim:[1.25,0.44,1.9],build:g=>slatWall(g)};
+TYPES.topLia={name:'Cabine acoustique LIA100, 1 personne, noire 100×90×235 · topregal.ch réf. 240827',chip:'Cabine acoustique LIA100',dim:[1.0,0.9,2.35],build:g=>phoneBooth(g)};
+const SHOP_KEYS=['leoWall','topLia'];
+
 /* ================= Objets à poser sur un meuble =================
    onTop : l'objet n'a pas de hauteur propre, il repose sur le meuble qui se trouve dessous (au sol s'il n'y en a pas).
-   'back' : se range au bord arrière du plateau, tourné vers le siège ; 'point' : se pose à l'endroit cliqué. */
+   'back' : se range au bord arrière du plateau, tourné vers le siège ; 'point' : se pose à l'endroit cliqué ;
+   'edge' : se fixe sur le chant arrière du plateau (cloison de bureau), dessiné autour du niveau du plateau. */
 function deskPrinter(g){   /* multifonction de bureau 44 x 40 x 29 cm, façade côté +Z */
   const PR=mats.printer,K=mats.black;
   addRB(g,PR,0.44,0.2,0.4,0,0.1,0,0.014);
@@ -1275,10 +1319,12 @@ function deskPrinter(g){   /* multifonction de bureau 44 x 40 x 29 cm, façade c
 TYPES.scr32={name:'Écran incurvé 32 pouces',chip:'Écran incurvé 32″',onTop:'back',build:g=>{monitor(g,0,0,0,0).userData.extra=false;}};
 TYPES.printer={name:'Imprimante',onTop:'point',build:g=>deskPrinter(g)};
 
-/* ================= Budget IKEA : total des meubles IKEA présents dans l'aménagement =================
-   Prix TTC en CHF relevés sur ikea.com/ch le 4 décembre 2026 (jardinière MITTZON : le 5), hors promotions : [prix, finition ou version à ce prix].
+/* ================= Budget mobilier : total des meubles chiffrés présents dans l'aménagement (IKEA et autres fournisseurs) =================
+   Prix en CHF relevés sur ikea.com/ch le 4 décembre 2026 (jardinière MITTZON, MÅLOMRÅDE, leondo.ch et topregal.ch : le 5), hors promotions :
+   [prix, finition ou version à ce prix, numéro d'article s'il est connu].
    null : prix non relevé (taille ou modèle sans prix affiché), le meuble n'entre pas dans le total. */
 const IKEA_PRICE={
+  ikMalS:[599,'noir','505.858.05'],
   ikMzD126:[189,'blanc'],ikMzD128:[209,'blanc'],ikMzD146:null,ikMzD148:[279,'plaqué noyer/noir'],ikMzD168:[299,'plaqué noyer/noir'],
   ikMzS126:null,ikMzS128:[399,'blanc'],ikMzS146:[439,'plaqué chêne/blanc'],ikMzS148:[449,'blanc'],ikMzS168:[469,'blanc'],
   ikTrD127:[99.95,'blanc'],ikTrS127:[199,'blanc'],ikTrD168:[169,'blanc'],ikTrS168:[269,'blanc'],
@@ -1288,16 +1334,17 @@ const IKEA_PRICE={
   ikLang:[219,'Gunnared beige/blanc'],ikLangA:[249,'Gunnared beige/blanc'],ikFjall:[249,'chêne blanchi/Gunnared beige'],ikToss:[219,'Gunnared beige/blanc'],
   ikLakt:[69.95,'plaqué bouleau/blanc'],ikLid:[129,'Gunnared beige'],ikTroll:[169,'Glose noir'],
   ikTrPed:[99.95,'blanc'],ikGaPed:[199,'blanc'],ikIdPed:[199,'gris foncé'],ikTrSl75:[179,'blanc'],ikTrSl110:[199,'blanc'],ikTrSl180:[299,'blanc'],
-  ikTrCab110:[169,'blanc'],ikTrCab173:[279,'blanc'],ikGaCab:[249,'blanc'],ikGaSl:[699,'blanc'],ikGaShelf:[179,'blanc'],ikGaDraw:[599,'plaqué frêne teinté noir'],
+  ikTrCab110:[169,'blanc','304.747.71'],ikTrCab173:[279,'blanc'],ikGaCab:[249,'blanc'],ikGaSl:[699,'blanc'],ikGaShelf:[179,'blanc'],ikGaDraw:[599,'plaqué frêne teinté noir'],
   ikGaFile:[349,'blanc'],ikIdCab:[399,'vert foncé'],ikIdTall:[329,'gris foncé'],ikBekant:[299,'maille/noir'],
-  ikMzScr70:[199,'Gunnared beige'],ikMzScr90:[229,'Gunnared beige'],ikMzDs90:[129,'Gunnared beige'],ikMzDs165:[179,'Gunnared beige'],
-  ikMzFra:[269,'Gunnared beige/blanc'],ikMzFrw:[369,'Gunnared beige/blanc'],ikMzFrs:[179,'blanc'],ikMzFrr:[129,'blanc'],ikMzBooth:[499,'beige/blanc'],ikMzPlant:[329,'Gunnared beige'],ikEilif:null,
-  ikLhSeat:[234,'Gunnared gris foncé, pieds bois'],ikLhChair:[349,'Vissle beige, pieds bois'],ikLh2:[499,'Vissle beige, pieds bois'],ikLh3:[833,'Gunnared gris foncé, pieds bois'],ikBorg:[129,'noir']};
+  ikMzScr70:[199,'Gunnared beige'],ikMzScr90:[229,'Gunnared beige'],ikMzDs90:[129,'Gunnared beige'],ikMzDs165:[179,'Gunnared beige','705.282.15'],
+  ikMzFra:[269,'Gunnared beige/blanc'],ikMzFrw:[369,'Gunnared beige/blanc'],ikMzFrs:[179,'blanc'],ikMzFrr:[129,'blanc'],ikMzBooth:[499,'beige/blanc'],ikMzPlant:[329,'Gunnared beige','605.875.78'],ikEilif:null,
+  ikLhSeat:[234,'Gunnared gris foncé, pieds bois'],ikLhChair:[349,'Vissle beige, pieds bois'],ikLh2:[499,'Vissle beige, pieds bois'],ikLh3:[833,'Gunnared gris foncé, pieds bois'],ikBorg:[129,'noir'],
+  leoWall:[269,'chêne huilé'],topLia:[2999.9,'noir, TVA à vérifier']};
 const chf=v=>{const s=v.toFixed(2).split('.');return s[0].replace(/\B(?=(\d{3})+(?!\d))/g,'’')+'.'+s[1];};
 function budgetRows(){
   const by={};items.forEach(it=>{if(Object.prototype.hasOwnProperty.call(IKEA_PRICE,it.t))by[it.t]=(by[it.t]||0)+1;});
-  return [].concat(...IKEA_CAT.map(c=>c.keys)).filter(k=>by[k]).map(k=>{const p=IKEA_PRICE[k];
-    return{n:by[k],name:TYPES[k].name.replace(/^IKEA /,''),unit:p?p[0]:null,fin:p?p[1]:'',sum:p?p[0]*by[k]:null};});
+  return [].concat(...IKEA_CAT.map(c=>c.keys),SHOP_KEYS).filter(k=>by[k]).map(k=>{const p=IKEA_PRICE[k];
+    return{n:by[k],name:TYPES[k].name.replace(/^IKEA /,''),unit:p?p[0]:null,fin:p?p[1]+(p[2]?' · art. '+p[2]:''):'',sum:p?p[0]*by[k]:null};});
 }
 function budgetTotals(rows){let total=0,miss=0,count=0;rows.forEach(r=>{count+=r.n;if(r.sum!=null)total+=r.sum;else miss+=r.n;});return{total:total,miss:miss,count:count};}
 const budgetMiss=n=>n>1?n+' meubles sans prix relevé ne sont pas comptés dans le total.':'1 meuble sans prix relevé n\'est pas compté dans le total.';
@@ -1308,14 +1355,14 @@ function updateBudget(){
     sm.textContent=r.unit!=null?(r.fin?r.fin+' · ':'')+chf(r.unit)+' pièce':'prix non relevé';n.appendChild(sm);
     p.className='bp';p.textContent=r.sum!=null?chf(r.sum):'—';li.appendChild(q);li.appendChild(n);li.appendChild(p);ul.appendChild(li);});
   $('#bud-empty').hidden=rows.length>0;$('#bud-total').hidden=!rows.length;$('#bud-copy').disabled=!rows.length;
-  $('#bud-count').textContent=t.count+(t.count>1?' meubles IKEA':' meuble IKEA');$('#bud-sum').textContent='CHF '+chf(t.total);
+  $('#bud-count').textContent=t.count+(t.count>1?' meubles chiffrés':' meuble chiffré');$('#bud-sum').textContent='CHF '+chf(t.total);
   $('#bud-miss').hidden=!t.miss;$('#bud-miss').textContent=t.miss?budgetMiss(t.miss):'';$('#bud-msg').textContent='';
 }
 $('#bud-copy').addEventListener('click',()=>{
   const rows=budgetRows(),t=budgetTotals(rows);
   const lines=rows.map(r=>r.n+' × '+r.name+(r.fin?' ('+r.fin+')':'')+' : '+(r.unit!=null?chf(r.unit)+(r.n>1?' pièce, soit '+chf(r.sum):''):'prix non relevé'));
-  const txt='Bureaux à l\'étage, meubles IKEA\n'+lines.join('\n')+'\nTotal : CHF '+chf(t.total)+' pour '+t.count+(t.count>1?' meubles':' meuble')+(t.miss?'\n'+budgetMiss(t.miss):'')
-    +'\nPrix TTC relevés sur ikea.com/ch le 4 décembre 2026, hors promotions, livraison et montage.';
+  const txt='Bureaux à l\'étage, budget mobilier\n'+lines.join('\n')+'\nTotal : CHF '+chf(t.total)+' pour '+t.count+(t.count>1?' meubles':' meuble')+(t.miss?'\n'+budgetMiss(t.miss):'')
+    +'\nPrix relevés sur ikea.com/ch le 4 décembre 2026, sur leondo.ch et topregal.ch le 5, hors promotions, livraison et montage.';
   const done=ok=>{$('#bud-msg').textContent=ok?'Liste copiée.':'La copie automatique n\'a pas fonctionné : sélectionnez la liste ci-dessus pour la copier.';};
   try{navigator.clipboard.writeText(txt).then(()=>done(true),()=>done(false));}catch(e){done(false);}
 });
@@ -1541,7 +1588,12 @@ function seatAll(){
   const tops=items.filter(isTop);if(!tops.length)return;
   const list=[];items.forEach(it=>{if(!isTop(it)){const g=itemObj.get(it.id);if(g)list.push(g);}});
   gItems.updateMatrixWorld(true);
-  tops.forEach(it=>{const g=itemObj.get(it.id);if(!g)return;const u=under(it.x,it.z,list);g.position.y=u.y;g.userData.on=u.id;});
+  const desk=u=>u.id!==null&&u.y>0.5&&u.y<1.35;
+  tops.forEach(it=>{const g=itemObj.get(it.id);if(!g)return;let u;
+    if(TYPES[it.t].onTop==='edge'){   /* le plateau porteur est du côté des équerres, sinon de l'autre ; sans plateau, hauteur d'un bureau de 74 cm */
+      const a=it.r*Math.PI/180,ox=Math.sin(a)*0.09,oz=Math.cos(a)*0.09;u=under(it.x+ox,it.z+oz,list);if(!desk(u))u=under(it.x-ox,it.z-oz,list);if(!desk(u))u={y:0.74,id:null};
+    }else u=under(it.x,it.z,list);
+    g.position.y=u.y;g.userData.on=u.id;});
   invalidate();
 }
 /* objets posés sur les meubles de la liste : ils les suivent quand on les déplace, tourne, copie ou supprime */
@@ -1627,20 +1679,21 @@ function startPose(t){
 /* pose l'objet t sur le meuble sup, au plus près du point (px, pz) */
 function poseOn(t,sup,px,pz){
   const g=itemObj.get(sup.id);if(!g||items.length>=400)return null;
-  const b=g.userData.lb,cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2,hx=(b.max.x-b.min.x)/2,hz=(b.max.z-b.min.z)/2;
+  const kind=TYPES[t].onTop,b=g.userData.lb,dm=TYPES[sup.t].dim,flat=!!dm&&Math.abs(b.max.x-b.min.x-dm[0])<0.05&&Math.abs(b.max.z-b.min.z-dm[1])<0.05;   /* plateau simple : ses cotes exactes */
+  const cx=flat?0:(b.min.x+b.max.x)/2,cz=flat?0:(b.min.z+b.max.z)/2,hx=flat?dm[0]/2:(b.max.x-b.min.x)/2,hz=flat?dm[1]/2:(b.max.z-b.min.z)/2;
   const a=sup.r*Math.PI/180,c=Math.cos(a),s=Math.sin(a),loc=(x,z)=>[(x-sup.x)*c-(z-sup.z)*s-cx,(x-sup.x)*s+(z-sup.z)*c-cz];
   let p=loc(px,pz),lx=p[0],lz=p[1],r=sup.r;
-  if(TYPES[t].onTop==='back'){
+  if(kind==='back'||kind==='edge'){
     /* côté de l'utilisateur : celui du siège le plus proche devant ou derrière le plateau ; sans siège, l'écran se met du côté cliqué */
-    let side=0,best=1e9;
-    items.forEach(o=>{if(!SEAT_RE.test(o.t))return;const q=loc(o.x,o.z);if(Math.abs(q[0])>hx+0.3||Math.abs(q[1])<=hz-0.15||Math.abs(q[1])>hz+1)return;
+    let side=TYPES[sup.t].front?1:0,best=1e9;   /* front : meuble dont l'arrière est fixé par sa structure */
+    if(!side)items.forEach(o=>{if(!SEAT_RE.test(o.t))return;const q=loc(o.x,o.z);if(Math.abs(q[0])>hx+0.3||Math.abs(q[1])<=hz-0.15||Math.abs(q[1])>hz+1)return;
       const d=Math.abs(q[0]-lx)+Math.abs(q[1])*0.2;if(d<best){best=d;side=q[1]>0?1:-1;}});
     if(!side)side=lz>0.02?-1:1;
-    const mx=Math.max(0,hx-0.38);lx=Math.abs(lx)<0.15?0:clamp(lx,-mx,mx);lz=-side*Math.max(0,hz-0.2);r=turn(sup.r,side>0?0:180);
+    const mx=Math.max(0,hx-(kind==='edge'?TYPES[t].pw/2:0.38));lx=Math.abs(lx)<0.15?0:clamp(lx,-mx,mx);lz=kind==='edge'?-side*(hz+0.04):-side*Math.max(0,hz-0.2);r=turn(sup.r,side>0?0:180);
   }else{const mx=Math.max(0,hx-0.25),mz=Math.max(0,hz-0.23);lx=clamp(lx,-mx,mx);lz=clamp(lz,-mz,mz);}
   /* meuble à plusieurs niveaux (comptoir d'accueil) : si la place calculée n'est pas à la hauteur du point cliqué, l'objet reste où l'on a cliqué */
   g.updateMatrixWorld(true);const yc=under(px,pz,[g]).y,yb=under(sup.x+(lx+cx)*c+(lz+cz)*s,sup.z-(lx+cx)*s+(lz+cz)*c,[g]).y;
-  if(yc>0&&Math.abs(yb-yc)>0.02){lx=p[0];lz=p[1];}
+  if(kind!=='edge'&&yc>0&&Math.abs(yb-yc)>0.02){lx=p[0];lz=p[1];}
   lx+=cx;lz+=cz;pushUndo();
   const it={id:nextId++,t:t,x:Math.round((sup.x+lx*c+lz*s)*1000)/1000,z:Math.round((sup.z-lx*s+lz*c)*1000)/1000,r:r};
   items.push(it);buildItem(it);clampItem(it);placeItem(it);seatAll();saveItems();setSel([it.id]);return it;
@@ -1750,10 +1803,11 @@ const chipRow=keys=>{const row=document.createElement('div');row.className='chip
  ['Énergie solaire',['luna7','luna14','luna21','sigen8','sigen16','sigen24','inverter']]].forEach(c=>{
   const h=document.createElement('p');h.className='cat';h.textContent=c[0];$('#catalog').appendChild(h);$('#catalog').appendChild(chipRow(c[1]));
   if(c[0]==='Postes de travail'){const h2=document.createElement('p'),n=document.createElement('p');h2.className='cat';h2.textContent='À poser sur un meuble';n.className='sub pose-msg';n.id='pose-msg';n.textContent=POSE_IDLE;
-    $('#catalog').appendChild(h2);$('#catalog').appendChild(n);$('#catalog').appendChild(chipRow(['scr32','printer']));}});
+    $('#catalog').appendChild(h2);$('#catalog').appendChild(n);$('#catalog').appendChild(chipRow(['scr32','printer','ikMzDs165','ikMzDs90']));}});
 {const h=document.createElement('p');h.className='cat';h.textContent='IKEA · bureau et coworking';$('#catalog').appendChild(h);
  IKEA_CAT.forEach(c=>{const d=document.createElement('details');d.className='catgrp';const sm=document.createElement('summary');sm.textContent=c.title;
   const n=document.createElement('span');n.className='cnt';n.textContent=c.keys.length+' modèles';sm.appendChild(n);d.appendChild(sm);d.appendChild(chipRow(c.keys));$('#catalog').appendChild(d);});}
+{const h=document.createElement('p');h.className='cat';h.textContent='Autres fournisseurs';$('#catalog').appendChild(h);$('#catalog').appendChild(chipRow(SHOP_KEYS));}
 $('#undo').addEventListener('click',undo);$('#redo').addEventListener('click',redo);
 $('#layout-reset').addEventListener('click',()=>{pushUndo();items=defaultItems();if(state.confRot!==DEF.confRot)confTurnItems(DEF.confRot);nextId=maxId()+1;sel.clear();rebuildItems();saveItems();});
 const cfgMsg=t=>{const m=$('#cfg-msg');m.textContent=t;clearTimeout(cfgMsg.timer);cfgMsg.timer=setTimeout(()=>{m.textContent='';},6000);};
