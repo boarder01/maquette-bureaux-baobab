@@ -34,6 +34,18 @@ button,input{font:inherit;color:inherit}
 #c.editing:active{cursor:move}
 #c.posing,#c.posing:active{cursor:crosshair}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#measure{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+#measure svg{position:absolute;inset:0;width:100%;height:100%}
+#measure line{stroke:#d9480f;stroke-width:2;stroke-linecap:round}
+#measure line.halo{stroke:#fff;stroke-width:5;opacity:.85}
+#measure line.live{stroke-dasharray:7 5}
+#measure line.drop{stroke-width:1.3;stroke-dasharray:3 4}
+#measure circle{fill:#fff;stroke:#d9480f;stroke-width:2}
+#measure circle.snap{fill:#d9480f;stroke:#fff}
+#measure span{position:absolute;transform:translate(-50%,-50%);font:600 13px/1.15 var(--body);color:#fff;background:#d9480f;padding:4px 8px;border-radius:6px;white-space:nowrap;text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+#measure span.live{background:#b03a0a}
+#measure span small{display:block;font-weight:500;font-size:10.5px;opacity:.92;margin-top:2px}
+#c.ruling,#c.ruling:active{cursor:crosshair}
 #labels span{position:absolute;transform:translate(-50%,-50%);font:600 12px/1 var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--ink);background:var(--hud);border:1px solid var(--line);padding:4px 7px 3px;border-radius:4px;white-space:nowrap}
 .hud{position:absolute;pointer-events:none}
 .hud>*{pointer-events:auto}
@@ -68,6 +80,7 @@ button,input{font:inherit;color:inherit}
 <main id="stage">
   <canvas id="c" tabindex="0" aria-label="Maquette 3D des bureaux. Glisser pour tourner, molette pour zoomer."></canvas>
   <div id="labels" aria-hidden="true"></div>
+  <div id="measure" aria-hidden="true"><svg></svg></div>
   <div id="marquee" hidden></div>
   <div class="hud hud-top">
     <div class="title">
@@ -75,6 +88,7 @@ button,input{font:inherit;color:inherit}
       <p>Baobab Energy · Gecko Échafaudages · 13,54 × 14,66 m · 3,00 m aux murs, 4,95 m au faîte</p>
     </div>
     <div class="hud-tools">
+      <button type="button" class="toggle" id="rule-btn" aria-pressed="false" title="Mesurer la distance en plan entre deux points">Règle</button>
       <button type="button" class="toggle" id="edit-btn" aria-pressed="false">Aménager</button>
       <div class="seg" role="group" aria-label="Mode de vue" id="seg-mode">
         <button type="button" data-v="orbit" aria-pressed="true">Maquette</button>
@@ -775,7 +789,7 @@ function confTurnItems(){
 }
 
 /* ================= Cloisons (reconstruites selon la hauteur de coupe) ================= */
-let mode='orbit', edit=false, drag=null, marq=null, clip=[], clipN=0, pose=null;
+let mode='orbit', edit=false, drag=null, marq=null, clip=[], clipN=0, pose=null, rule=null;   /* rule : règle sortie, {a: premier point en attente, hover: point survolé, list: mesures} */
 const sel=new Set();
 const effCut=()=>(mode==='walk'||state.cut>=2.65)?null:state.cut;
 function buildPartitions(){
@@ -1430,6 +1444,7 @@ const HINTS={orbit:'Glisser pour tourner · molette pour zoomer · clic droit po
   walk:'Glisser pour regarder autour · cliquer au sol pour avancer · flèches du clavier pour se déplacer'};
 function setMode(m,after,dur){
   if(m==='walk'&&edit)setEdit(false);
+  if(m==='walk'&&rule)setRule(false);
   const prevCut=effCut();
   flyTo(()=>{mode=m;cam.fov=m==='walk'?66:(m==='top'?30:36);
     if(m==='orbit'){Object.assign(cam.og,ORBIT_HOME);Object.assign(cam.o,ORBIT_HOME);}
@@ -1437,7 +1452,7 @@ function setMode(m,after,dur){
     if(after)after();if(m==='walk')Object.assign(cam.w,cam.wg);},dur);
   if(effCut()!==prevCut)buildPartitions();
   document.querySelectorAll('#seg-mode button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===m)));
-  $('#hint').textContent=edit?HINT_EDIT:HINTS[m];$('#labels').style.display=(state.labels&&m!=='walk')?'':'none';invalidate();if(pose)setPose(m==='walk'?null:pose);
+  $('#hint').textContent=edit?HINT_EDIT:HINTS[m];$('#labels').style.display=(state.labels&&m!=='walk')?'':'none';invalidate();if(pose)setPose(m==='walk'?null:pose);if(rule)ruleHint();
 }
 function pan(dx,dy){const o=cam.og,k=o.r*2*Math.tan(camera.fov*Math.PI/360)/Math.max(200,stage.clientHeight),c=Math.cos(o.th),s=Math.sin(o.th),up=1/Math.max(0.35,Math.cos(o.ph));
   o.tx=clamp(o.tx+(-c*dx-s*dy*up)*k,-3,W+3);o.tz=clamp(o.tz+(s*dx-c*dy*up)*k,-3,D+3);}
@@ -1448,7 +1463,7 @@ canvas.addEventListener('pointerdown',e=>{try{canvas.setPointerCapture(e.pointer
   down=ptrs.size===1?{t:performance.now(),moved:0,btn:e.button,mod:e.shiftKey||e.ctrlKey||e.metaKey}:null;pinch=null;
   if(drag&&drag.moved)saveItems();drag=null;
   marqEnd(false);
-  if(edit&&!pose&&mode!=='walk'&&down&&down.btn===0&&!cam.fly){
+  if(edit&&!pose&&!rule&&mode!=='walk'&&down&&down.btn===0&&!cam.fly){
     if(e.shiftKey)marq={x:e.clientX,y:e.clientY};
     else if(!down.mod){const h=pickItem(e);if(h){if(!sel.has(h.id))setSel([h.id]);startDrag(h);}}}});
 canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;if(cam.fly)return;
@@ -1495,6 +1510,7 @@ function stepCamera(dt){
 const ray=new T.Raycaster(), ndc=new T.Vector2();
 const shown=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true;};
 function pick(e){
+  if(rule){ruleClick(e);return;}
   if(pose){const hp=pickItem(e);if(hp)poseClick(hp,e.shiftKey);return;}
   if(edit&&mode!=='walk'){const hi=pickItem(e);if(e.shiftKey||e.ctrlKey||e.metaKey){if(hi)toggleSel(hi.id);}else setSel(hi?[hi.id]:[]);return;}
   ptrRay(e);
@@ -1516,6 +1532,78 @@ function updateLabels(){
   LABELS.forEach((l,i)=>{v3.set(l[1],l[2],l[3]).project(camera);const ok=v3.z<1&&Math.abs(v3.x)<0.98&&Math.abs(v3.y)<0.96;
     labEls[i].style.display=ok?'':'none';if(ok){labEls[i].style.left=((v3.x*0.5+0.5)*w).toFixed(1)+'px';labEls[i].style.top=((-v3.y*0.5+0.5)*h).toFixed(1)+'px';}});
 }
+
+/* ================= Règle : distance en plan (X-Y) entre deux points =================
+   Le point visé est celui de l'élément cliqué (sol, mur, cloison, meuble) ; la distance est mesurée à l'horizontale.
+   Accroche aux coins et aux arêtes de l'élément (Alt : sans accroche) ; Maj : mesure dans l'axe X ou Y. */
+const ruleBox=$('#measure'), ruleSvg=ruleBox.querySelector('svg'), SVGNS='http://www.w3.org/2000/svg';
+const RULE_TARGETS=[gFix,gN,gE,gS,gW,gPart,gFurn,gItems,gConf], ruleV=new T.Vector3(), ruleL=new T.Vector3();
+const HINT_RULE0='Règle : cliquer le premier point · Maj : rester dans l\'axe X ou Y · Suppr : effacer la dernière mesure · Échap : quitter',
+      HINT_RULE1='Règle : cliquer le second point · Maj : rester dans l\'axe X ou Y · Échap : annuler ce point';
+const fmtM=v=>v.toFixed(2).replace('.',',')+' m';
+function ruleHint(){$('#hint').textContent=rule?(rule.a?HINT_RULE1:HINT_RULE0):(edit?HINT_EDIT:HINTS[mode]);}
+function setRule(on){
+  if(on===!!rule)return;
+  if(on){if(pose)setPose(null);if(mode==='walk')setMode('top');rule={a:null,hover:null,list:[]};}else rule=null;
+  $('#rule-btn').setAttribute('aria-pressed',String(on));canvas.classList.toggle('ruling',on);ruleHint();drawRule();invalidate();
+}
+/* point visé sous le pointeur : {x,y,z,snap} */
+function rulePick(e){
+  ptrRay(e);const hits=ray.intersectObjects(RULE_TARGETS,true);let h=null;
+  for(let i=0;i<hits.length;i++){if(hits[i].object.isMesh&&shown(hits[i].object)){h=hits[i];break;}}
+  if(!h){const t=-ray.ray.origin.y/ray.ray.direction.y;if(!(t>0))return null;ray.ray.at(t,ruleV);return{x:ruleV.x,y:0,z:ruleV.z,snap:false};}
+  const o=h.object,pt={x:h.point.x,y:h.point.y,z:h.point.z,snap:false};
+  if(o.isInstancedMesh||e.altKey)return pt;
+  /* coins (12 px) puis arêtes (8 px) de la boîte de l'élément, à moins de 50 cm du point touché */
+  const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox,lo=[b.min.x,b.min.y,b.min.z],hi=[b.max.x,b.max.y,b.max.z];
+  const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,lp=o.worldToLocal(ruleL.copy(h.point)),l=[lp.x,lp.y,lp.z];
+  let best=null,bd=1e9;
+  const tryPt=(c,lim,bonus)=>{ruleV.set(c[0],c[1],c[2]);o.localToWorld(ruleV);const wx=ruleV.x,wy=ruleV.y,wz=ruleV.z;if(Math.hypot(wx-h.point.x,wy-h.point.y,wz-h.point.z)>0.5)return;
+    ruleV.project(camera);const d=Math.hypot((ruleV.x*0.5+0.5)*r.width-px,(-ruleV.y*0.5+0.5)*r.height-py);if(d<=lim&&d-bonus<bd){bd=d-bonus;best=[wx,wy,wz];}};
+  for(let i=0;i<8;i++)tryPt([i&1?hi[0]:lo[0],i&2?hi[1]:lo[1],i&4?hi[2]:lo[2]],12,6);
+  for(let a=0;a<3;a++)for(let i=0;i<4;i++){const c=[0,0,0],u=(a+1)%3,w=(a+2)%3;c[a]=clamp(l[a],lo[a],hi[a]);c[u]=i&1?hi[u]:lo[u];c[w]=i&2?hi[w]:lo[w];tryPt(c,8,0);}
+  if(best){pt.x=best[0];pt.y=best[1];pt.z=best[2];pt.snap=true;}
+  return pt;
+}
+const ruleAxis=(a,p,lock)=>{if(lock){if(Math.abs(p.x-a.x)>=Math.abs(p.z-a.z))p.z=a.z;else p.x=a.x;}return p;};
+function ruleClick(e){
+  const p=rulePick(e);if(!p)return;
+  if(!rule.a)rule.a=p;else{rule.list.push({a:rule.a,b:ruleAxis(rule.a,p,e.shiftKey)});rule.a=null;}
+  rule.hover=null;ruleHint();drawRule();
+}
+function ruleKey(e){
+  const k=(e.key||'').toLowerCase();
+  if(k==='escape'){if(rule.a){rule.a=null;rule.hover=null;ruleHint();drawRule();}else setRule(false);return true;}
+  if(k==='delete'||k==='backspace'){if(rule.a){rule.a=null;rule.hover=null;}else rule.list.pop();ruleHint();drawRule();return true;}
+  return false;
+}
+function drawRule(){
+  while(ruleSvg.firstChild)ruleSvg.removeChild(ruleSvg.firstChild);ruleBox.querySelectorAll('span').forEach(s=>s.remove());
+  if(!rule)return;
+  const w=stage.clientWidth,hh=stage.clientHeight;
+  const prj=(p,y)=>{v3.set(p.x,y===undefined?p.y:y,p.z).project(camera);return v3.z<1?[(v3.x*0.5+0.5)*w,(-v3.y*0.5+0.5)*hh]:null;};
+  const el=(n,at,cls)=>{const x=document.createElementNS(SVGNS,n);for(const k in at)x.setAttribute(k,at[k]);if(cls)x.setAttribute('class',cls);ruleSvg.appendChild(x);return x;};
+  const ln=(A,B,cls)=>el('line',{x1:A[0].toFixed(1),y1:A[1].toFixed(1),x2:B[0].toFixed(1),y2:B[1].toFixed(1)},cls);
+  const dot=(q,snap)=>{if(q)el('circle',{cx:q[0].toFixed(1),cy:q[1].toFixed(1),r:snap?5:4},snap?'snap':'');};
+  const seg=(a,b,live)=>{
+    const A=prj(a),B=prj(b,a.y);if(!A||!B)return;const B2=Math.abs(b.y-a.y)>0.05?prj(b):null;
+    ln(A,B,'halo');ln(A,B,live?'live':'');if(B2)ln(B,B2,'drop');dot(A,a.snap);dot(B,b.snap&&!B2);if(B2)dot(B2,b.snap);
+    const dx=Math.abs(b.x-a.x),dz=Math.abs(b.z-a.z),s=document.createElement('span');s.textContent=fmtM(Math.hypot(dx,dz));
+    if(dx>0.005&&dz>0.005){const sm=document.createElement('small');sm.textContent='X '+fmtM(dx)+' · Y '+fmtM(dz);s.appendChild(sm);}
+    if(live)s.className='live';s.style.left=((A[0]+B[0])/2).toFixed(1)+'px';s.style.top=((A[1]+B[1])/2).toFixed(1)+'px';ruleBox.appendChild(s);
+  };
+  rule.list.forEach(m=>seg(m.a,m.b,false));
+  if(rule.a){if(rule.hover)seg(rule.a,rule.hover,true);else dot(prj(rule.a),rule.a.snap);}
+  else if(rule.hover)dot(prj(rule.hover),rule.hover.snap);
+}
+/* aperçu au survol : point d'accroche, puis mesure en cours */
+let ruleEv=null;
+canvas.addEventListener('pointermove',e=>{if(!rule||ptrs.size||cam.fly)return;const first=!ruleEv;ruleEv=e;
+  if(first)requestAnimationFrame(()=>{const ev=ruleEv;ruleEv=null;if(!rule||ptrs.size)return;const p=rulePick(ev);rule.hover=p?(rule.a?ruleAxis(rule.a,p,ev.shiftKey):p):null;drawRule();});});
+canvas.addEventListener('pointerleave',()=>{if(rule&&rule.hover){rule.hover=null;drawRule();}});
+document.addEventListener('keydown',e=>{if(!rule)return;const tg=e.target;
+  if(tg&&tg!==canvas&&(/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName||'')||tg.isContentEditable))return;if(ruleKey(e)){e.preventDefault();e.stopPropagation();}},true);
+$('#rule-btn').addEventListener('click',()=>setRule(!rule));
 
 /* ================= Aménagement : éléments, sélection, déplacement ================= */
 const ITEM_STORE=STORE+'-meubles-v3', ITEM_STORE_V2=STORE+'-meubles-v2', ITEM_STORE_V1=STORE+'-meubles';
@@ -1661,7 +1749,7 @@ function setEdit(on){
   if(on&&mode==='walk')setMode('top');
   edit=on;drag=null;if(!on)select(null);
   editBtns.forEach(b=>b.setAttribute('aria-pressed',String(on)));canvas.classList.toggle('editing',on);
-  $('#hint').textContent=on?HINT_EDIT:HINTS[mode];updateEditBar();invalidate();if(pose)setPose(on?pose:null);
+  $('#hint').textContent=on?HINT_EDIT:HINTS[mode];updateEditBar();invalidate();if(pose)setPose(on?pose:null);if(rule)ruleHint();
 }
 /* --- pose d'un objet sur un meuble : choisir l'objet dans le catalogue, puis cliquer le meuble --- */
 const SEAT_RE=/^(chair|meetChair|stool|ikJarv|ikMarkus|ikHatte|ikFlint|ikLang|ikLangA|ikFjall|ikToss|ikLakt|ikLid|ikTroll)$/;
@@ -1674,7 +1762,7 @@ function setPose(t){
 }
 function startPose(t){
   if(pose===t){setPose(null);return;}
-  if(!edit)setEdit(true);select(null);setPose(t);
+  if(rule)setRule(false);if(!edit)setEdit(true);select(null);setPose(t);
 }
 /* pose l'objet t sur le meuble sup, au plus près du point (px, pz) */
 function poseOn(t,sup,px,pz){
@@ -1973,7 +2061,7 @@ function frame(now){
   let moving=stepCamera(dt);
   if(Math.abs(smartT.goal-smartT.v)>0.002){smartT.v+=(smartT.goal-smartT.v)*(1-Math.exp(-dt*6));applySmart();moving=true;}
   else if(smartT.v!==smartT.goal){smartT.v=smartT.goal;applySmart();moving=true;}
-  if(moving||dirty){dirty=false;updateVisibility();renderer.render(scene,camera);updateLabels();}
+  if(moving||dirty){dirty=false;updateVisibility();renderer.render(scene,camera);updateLabels();if(rule)drawRule();}
 }
 requestAnimationFrame(frame);
 }
