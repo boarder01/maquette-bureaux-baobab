@@ -66,6 +66,12 @@ button,input{font:inherit;color:inherit}
 .editbar button{font:500 14px/1 var(--body);background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;white-space:nowrap}
 .editbar button:hover{border-color:var(--accent)}
 .editbar .danger{color:var(--danger)}
+#ed-cov{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;flex-basis:100%;padding:3px 0 1px}
+#ed-cov[hidden]{display:none}
+#ed-covname{font:500 12.5px/1.2 var(--body);color:var(--muted)}
+#ed-covsw{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.editbar .sw{width:24px;height:24px;border-radius:50%;padding:0;border:1px solid rgba(0,0,0,.3)}
+.editbar .sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--accent)}
 #ed-selbtns{display:contents}
 #ed-selbtns[hidden],#ed-paste[hidden]{display:none}
 #marquee{position:absolute;z-index:2;pointer-events:none;border:1px solid var(--accent);background:rgba(79,145,205,.16)}
@@ -108,6 +114,7 @@ button,input{font:inherit;color:inherit}
           <button type="button" id="ed-del" class="danger">Supprimer</button>
         </span>
         <button type="button" id="ed-paste" hidden>Coller</button>
+        <span id="ed-cov" hidden><small id="ed-covname"></small><span id="ed-covsw"></span></span>
       </div>
     </div>
   </div>
@@ -249,7 +256,7 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:0}
       <div class="budtotal" id="bud-total" hidden><span id="bud-count"></span><strong id="bud-sum"></strong></div>
       <p class="status" id="bud-miss" hidden></p>
       <div class="chips"><button type="button" id="bud-copy" disabled>Copier la liste</button></div>
-      <p class="sub">Prix relevés sur ikea.com/ch le 4 décembre 2026 (TTC), sur leondo.ch et topregal.ch le 5, sur galaxus.ch le 9, hors promotions, livraison et montage. Chaque prix vaut pour la finition indiquée ; une autre finition peut coûter plus ou moins.</p>
+      <p class="sub">Prix relevés sur ikea.com/ch le 4 décembre 2026 (TTC), sur leondo.ch et topregal.ch le 5, sur galaxus.ch et pour les canapés le 9, hors promotions, livraison et montage. Chaque prix vaut pour la finition indiquée ; une autre finition peut coûter plus ou moins.</p>
       <p id="bud-msg" class="status" role="status"></p>
     </div>
   </details>
@@ -372,7 +379,7 @@ Object.keys(CONTROLS).forEach(sec=>CONTROLS[sec].forEach(c=>{COLOR_KEYS.push(c[0
 const DEF={floor:'#9aa0a5',floorPattern:'plain',wallN:'#f4f3ef',wallE:'#4f91cd',wallW:'#f4f3ef',wallS:'#f4f3ef',partition:'#d3d6d8',ceiling:'#f4f3ef',
   confTable:'wood:oak',confChair:'#33373b',deskTop:'wood:oak',deskFrame:'#1d1f22',chair:'#33373b',counterFront:'#3d4247',counterTop:'wood:oak',storage:'#f2f2f0',door:'#f2f2f0',
   sofa:'#9db39b',acoustic:'#8d9399',loungeTop:'wood:oakLight',stool:'#33373b',kitchenFront:'#3d4247',kitchenTop:'wood:oakLight',
-  glass:'clear',cut:2.8,ceilingOn:true,labels:false,extras:true,deskHigh:false,confRot:true};
+  glass:'clear',cut:2.4,ceilingOn:true,labels:false,extras:true,deskHigh:false,confRot:true};
 const THEMES={
   baobab:{},
   nature:{floor:'#b7a58c',wallE:'#9db39b',partition:'#e9e4da',deskTop:'wood:birch',chair:'#3e5c4b',counterFront:'#3e5c4b',counterTop:'wood:oak',confTable:'wood:oakLight',confChair:'#8d9399',storage:'wood:birch',sofa:'#c9775a',loungeTop:'wood:oak',stool:'#3e5c4b',kitchenFront:'#e9e4da',kitchenTop:'wood:oak'},
@@ -1209,13 +1216,66 @@ function ikMobileScreen(g){   /* cloison mobile 80 x 150 cm sur roulettes */
   [-1,1].forEach(s=>{const x=s*0.3;B(g,mats.deskFrame,x-0.015,x+0.015,0.056,0.08,-0.2,0.2);B(g,mats.deskFrame,x-0.012,x+0.012,0.08,0.12,-0.012,0.012);[-1,1].forEach(k=>castor(g,x,k*0.18));});
 }
 /* canapé modulable : assises de 72 x 72 cm à 42 cm du sol, dossier et accoudoirs à 73 cm */
-function ikLounge(g,n,back,arms){
-  const SF=mats.sofa,m=0.72,w=n*m,hz=0.36;
-  for(let i=0;i<n;i++){const a=-w/2+i*m;RB(g,SF,a+0.004,a+m-0.004,0.2,0.42,-hz,hz,0.04);
-    corners(m/2-0.07,hz-0.07).forEach(c=>B(g,mats.black,a+m/2+c[0]-0.015,a+m/2+c[0]+0.015,0,0.2,c[1]-0.015,c[1]+0.015));
-    if(back)RB(g,SF,a+0.004,a+m-0.004,0.2,0.73,-hz-0.04,-hz+0.1,0.04);}
-  if(arms)[-1,1].forEach(s=>RB(g,SF,s*(w/2-0.1),s*(w/2+0.04),0.2,0.73,-hz-0.04,hz,0.04));
+/* ================= Canapés IKEA : housse au choix sur chaque meuble =================
+   COVERS[série] = [[nom de la housse, couleur relevée sur la photo du produit, 1 si cuir], …].
+   TYPES[t].cov = série, .cp = prix par housse (null : housse non proposée pour ce modèle), .v0 = housse par défaut ; le meuble garde son choix dans it.v.
+   Housses et prix relevés sur ikea.com/ch le 9 décembre 2026. */
+const COVERS={
+  lh:[['Vissle beige','#d9d0c4'],['Gunnared gris foncé','#505052'],['Gunnared rouille','#95433c']],
+  ja:[['Samsala bleu foncé','#20394b'],['Samsala gris-beige','#b1a093'],['Samsala vert-jaune foncé','#51543c'],['Axvall blanc cassé','#d6d5c6'],['Axvall bleu gris foncé','#45616d'],['Samsala brun foncé','#442f21'],['Samsala brun jaune','#8a631b'],['Samsala rouille','#7e3e33'],['Johanneshov brun-beige','#9b907b'],['Johanneshov vert foncé','#2a3624']],
+  vi:[['Knäbäck beige clair','#d6ceba'],['Knäbäck gris vert','#546353'],['Kelinge beige','#ad9e8a'],['Kelinge bleu foncé','#122734'],['Kelinge gris turquoise','#405d5c'],['Gunnared beige','#dbdbca'],['Gunnared gris moyen','#55555a'],['Johanneshov blanc cassé','#dedac6'],['Johanneshov brun-beige','#8c7d68'],['Johanneshov gris foncé','#545657'],['Johanneshov vert foncé','#2c3424'],['Djuparp gris foncé','#2c2b2f'],['Mosshed brun foncé','#4f4031'],['Mosshed brun-rouge','#7f3d21'],['Mosshed gris vert','#7a8464']],
+  sa:[['Blekinge blanc','#eeece1'],['Vittangi beige clair/blanc','#d7ceba'],['Tonerud brun-rouge','#bd643b'],['Tonerud gris','#b0b1ac'],['Fridtuna beige clair','#c0baaa'],['Fridtuna bleu gris foncé','#5c7982'],['Fridtuna jaune','#d5c575'],['Gunnared beige','#d7d7c7'],['Gunnared gris moyen','#777f81'],['Gunnared vert clair','#96a296']],
+  la:[['Gunnared beige','#d0cdc3'],['Gunnared bleu','#4e5962'],['Gunnared gris foncé','#5d5c5e'],['Gunnared vert clair','#adb1a2'],['Grann/Bomstad brun doré (cuir)','#af744d',1],['Grann/Bomstad noir (cuir)','#3b3b3c',1]]
+};
+const covOf=it=>{const t=TYPES[it.t];return Number.isInteger(it.v)&&it.v>=0&&it.v<t.cp.length&&t.cp[it.v]!=null?it.v:t.v0;};
+const covMat=it=>{const c=COVERS[TYPES[it.t].cov][covOf(it)],k='cv'+c[1]+(c[2]?'L':'');return mats[k]||M(k,{color:c[1],roughness:c[2]?0.5:0.95});};
+M('tuft',{color:'#000000',transparent:true,opacity:0.3,depthWrite:false,roughness:1});
+
+/* LILLEHEM : modules d'assise de 72 cm par place (module de 1 ou de 2 places), sur quatre pieds de 20 cm ;
+   dossier et côtés rapportés, épais de 15 cm, posés sur le bord de l'assise et débordant de 4 cm (canapé 3 places = module 1 place + module 2 places) */
+function ikLillehem(g,it,mods,pan){
+  const SF=covMat(it),LG=mats.paleWood,m=0.72,n=mods.reduce((a,b)=>a+b,0),w=n*m,z0=pan?-0.34:-0.36,z1=z0+m;let x=-w/2;
+  mods.forEach(k=>{const ww=k*m;RB(g,SF,x+0.003,x+ww-0.003,0.2,0.42,z0,z1,0.045);
+    corners(ww/2-0.07,m/2-0.07).forEach(c=>addCyl(g,LG,0.021,0.013,0.2,x+ww/2+c[0],0.1,z0+m/2+c[1],10));x+=ww;});
+  if(!pan)return;
+  [-1,1].forEach(s=>{RB(g,SF,s*(w/2+0.04),s*(w/2-0.11),0.4,0.73,-0.38,z1,0.05);RB(g,SF,s*(w/2+0.04),s*(w/2-0.005),0.2,0.45,-0.38,z1,0.015);});
+  const iw=(w-0.22)/n;for(let i=0;i<n;i++)RB(g,SF,-w/2+0.11+i*iw+0.003,-w/2+0.11+(i+1)*iw-0.003,0.4,0.73,-0.38,-0.22,0.05);
+  RB(g,SF,-w/2,w/2,0.2,0.45,-0.38,-0.335,0.015);
 }
+/* JÄTTEBO : blocs posés presque au sol, 95 cm de profondeur ; module = coffre, coussin d'assise et dossier de 26 cm ; accoudoirs de 25 cm */
+function ikJattebo(g,it,mw,n,arms){
+  const SF=covMat(it),D=0.95,aw=arms?0.25:0,W=n*mw+2*aw,x0=-W/2+aw,zb=-D/2,zf=D/2,bd=0.26;
+  if(arms)[-1,1].forEach(s=>RB(g,SF,s*W/2,s*(W/2-aw),0.02,0.71,zb,zf,0.06));
+  for(let i=0;i<n;i++){const xa=x0+i*mw,xb=xa+mw;
+    RB(g,SF,xa+0.004,xb-0.004,0.02,0.71,zb,zb+bd,0.06);RB(g,SF,xa+0.004,xb-0.004,0.02,0.25,zb+bd-0.03,zf-0.01,0.025);RB(g,SF,xa+0.006,xb-0.006,0.24,0.46,zb+bd-0.02,zf,0.06);}
+  corners(W/2-0.08,D/2-0.08).forEach(c=>B(g,mats.black,c[0]-0.03,c[0]+0.03,0,0.02,c[1]-0.03,c[1]+0.03,{noCast:true}));
+}
+/* canapé droit à accoudoirs : caisson, coussins d'assise et de dossier (SALTSJÖBADEN, LANDSKRONA, VIMLE).
+   o : W, D, H (haut des coussins de dossier), aw et ah (accoudoirs), sh (assise), fy (vide sous le meuble), bf (épaisseur du dossier), sd (profondeur d'assise),
+       ns et nb (coussins), leg ('sq' carré bois, 'round' rond bois, 'black' plot noir), tuft (capitonnage), ch {s, cw, cd} : méridienne du côté s (-1 gauche, 1 droite) */
+function boxSofa(g,it,o){
+  const SF=covMat(it),hx=o.W/2,ch=o.ch,cd=ch?ch.cd:o.D,zb=-cd/2,zf=zb+o.D,x0=-hx+o.aw,x1=hx-o.aw,zs=zf-o.sd,sy=o.sh-0.14;
+  [-1,1].forEach(s=>RB(g,SF,s*hx,s*(hx-o.aw),o.fy,o.ah,zb,zf,0.035));
+  RB(g,SF,x0-0.01,x1+0.01,o.fy,sy+0.01,zb,zf-0.015,0.02);RB(g,SF,x0-0.01,x1+0.01,o.fy,o.ah,zb,zb+o.bf,0.035);
+  const cx0=ch?(ch.s<0?x0:x1-ch.cw):0,cx1=ch?cx0+ch.cw:0,sx0=ch&&ch.s<0?cx1:x0,sx1=ch&&ch.s>0?cx0:x1,ns=ch?o.ns-1:o.ns,sw=(sx1-sx0)/ns,bw=(x1-x0)/o.nb;
+  const dots=(xa,xb,za,zb2,y,up)=>{if(!o.tuft)return;for(let i=0;i<3;i++)for(let j=0;j<2;j++){const u=xa+(xb-xa)*(i+0.5)/3,v=za+(zb2-za)*(j+0.5)/2;
+    const m=addCyl(g,mats.tuft,0.013,0.013,0.003,up?u:u,up?y:v,up?v:y,10);if(!up)m.rotation.x=Math.PI/2;m.castShadow=false;m.receiveShadow=false;}};
+  for(let i=0;i<ns;i++){const xa=sx0+i*sw+0.006,xb=sx0+(i+1)*sw-0.006;RB(g,SF,xa,xb,sy,o.sh,zs-0.03,zf+0.005,0.045);dots(xa,xb,zs+0.04,zf-0.03,o.sh+0.0015,true);}
+  if(ch){RB(g,SF,cx0-0.01,cx1+0.01,o.fy,sy+0.01,zf-0.05,zb+cd-0.015,0.02);RB(g,SF,cx0+0.006,cx1-0.006,sy,o.sh,zs-0.03,zb+cd,0.045);dots(cx0+0.006,cx1-0.006,zs+0.04,zb+cd-0.03,o.sh+0.0015,true);}
+  for(let i=0;i<o.nb;i++){const xa=x0+i*bw+0.006,xb=x0+(i+1)*bw-0.006;RB(g,SF,xa,xb,o.sh-0.01,o.H,zb+o.bf-0.02,zs,0.05);dots(xa,xb,o.sh+0.06,o.H-0.05,zs+0.0015,false);}
+  const legs=corners(hx-0.07,o.D/2-0.07).map(c=>[c[0],zb+o.D/2+c[1]]);if(ch){legs.push([cx0+0.07,zb+cd-0.07],[cx1-0.07,zb+cd-0.07]);}
+  legs.forEach(c=>{if(o.leg==='sq')B(g,mats.paleWood,c[0]-0.022,c[0]+0.022,0,o.fy,c[1]-0.022,c[1]+0.022);
+    else if(o.leg==='round'){addCyl(g,mats.paleWood,0.022,0.018,o.fy*0.55,c[0],o.fy*0.275,c[1],12);addCyl(g,SF,0.024,0.024,o.fy*0.45,c[0],o.fy*0.775,c[1],12);}
+    else addCyl(g,mats.black,0.022,0.022,o.fy,c[0],o.fy/2,c[1],10);});
+}
+/* repose-pieds : caisson et coussin */
+function boxStool(g,it,W,D,H,fy,leg,tuft){
+  const SF=covMat(it);RB(g,SF,-W/2,W/2,fy,H-0.13,-D/2,D/2,0.025);RB(g,SF,-W/2+0.004,W/2-0.004,H-0.14,H,-D/2+0.004,D/2-0.004,0.05);
+  if(tuft)for(let i=0;i<3;i++)for(let j=0;j<3;j++){const m=addCyl(g,mats.tuft,0.013,0.013,0.003,-W/2+W*(i+0.5)/3,H+0.0015,-D/2+D*(j+0.5)/3,10);m.castShadow=false;}
+  corners(W/2-0.07,D/2-0.07).forEach(c=>{if(leg==='round'){addCyl(g,mats.paleWood,0.022,0.018,fy*0.55,c[0],fy*0.275,c[1],12);addCyl(g,SF,0.024,0.024,fy*0.45,c[0],fy*0.775,c[1],12);}else addCyl(g,mats.black,0.013,0.013,fy,c[0],fy/2,c[1],10);});
+}
+const SALT={D:0.88,H:0.9,aw:0.13,ah:0.64,sh:0.46,fy:0.17,bf:0.14,sd:0.55,leg:'sq'},LAND={D:0.89,H:0.78,aw:0.12,ah:0.64,sh:0.44,fy:0.15,bf:0.14,sd:0.61,leg:'round',tuft:true},VIML={D:0.98,H:0.83,aw:0.15,ah:0.68,sh:0.48,fy:0.06,bf:0.2,sd:0.55,leg:'black'};
+const sofa=(base,o)=>(g,it)=>boxSofa(g,it,Object.assign({},base,o));
 function ikBarStool(g,it){   /* DALFRED : assise ronde de 30 cm en bouleau peint noir sur colonne à vis, quatre pieds en tube d'acier et repose-pieds circulaire, emprise 50 x 50 cm */
   const K=mats.black,sh=0.7,q=new T.Group();q.rotation.y=hash(it?it.id:1)*1.57;g.add(q);
   addCyl(q,K,0.15,0.146,0.034,0,sh-0.017,0,28);addCyl(q,K,0.06,0.06,0.012,0,sh-0.04,0,16);
@@ -1293,12 +1353,36 @@ function ikRoundCoffee(g){   /* table basse ronde de 70 cm */
   add('ikEilif','EILIF cloison mobile 80×150','EILIF cloison mobile 80×150',[0.8,0.4,1.5],g=>ikMobileScreen(g));
 
   add=ikGroup('Détente');
-  add('ikLhSeat','LILLEHEM module 1 place 72×72','LILLEHEM module 1 place',[0.72,0.72,0.42],g=>ikLounge(g,1,false,false));
-  add('ikLhChair','LILLEHEM fauteuil 80×76','LILLEHEM fauteuil',[0.8,0.76,0.73],g=>ikLounge(g,1,true,true));
-  add('ikLh2','LILLEHEM canapé 2 places 152×76','LILLEHEM canapé 2 places',[1.52,0.76,0.73],g=>ikLounge(g,2,true,true));
-  add('ikLh3','LILLEHEM canapé 3 places 224×76','LILLEHEM canapé 3 places',[2.24,0.76,0.73],g=>ikLounge(g,3,true,true));
   add('ikBorg','BORGEBY table basse Ø70','BORGEBY table basse Ø70',[0.7,0.7,0.42],g=>ikRoundCoffee(g));
   add('ikTonst','TONSTAD table basse à tiroirs 84×82','TONSTAD table basse 84×82',[0.84,0.82,0.35],g=>ikTonstad(g));
+
+  /* canapés : série de housses, prix par housse dans l'ordre de COVERS, housse par défaut */
+  const sofaType=(key,name,chip,dim,cov,cp,v0,build)=>{add(key,name,chip,dim,build);Object.assign(TYPES[key],{cov:cov,cp:cp,v0:v0});};
+  add=ikGroup('Canapés LILLEHEM');
+  sofaType('ikLhSeat','LILLEHEM module 1 place 72×72','LILLEHEM module 1 place',[0.72,0.72,0.42],'lh',[199,234,234],0,(g,it)=>ikLillehem(g,it,[1],false));
+  sofaType('ikLhChair','LILLEHEM fauteuil 80×76','LILLEHEM fauteuil',[0.8,0.76,0.73],'lh',[349,399,399],0,(g,it)=>ikLillehem(g,it,[1],true));
+  sofaType('ikLh2','LILLEHEM canapé modulaire 2 places 152×76','LILLEHEM canapé 2 places',[1.52,0.76,0.73],'lh',[499,544,544],0,(g,it)=>ikLillehem(g,it,[2],true));
+  sofaType('ikLh3','LILLEHEM canapé modulable 3 places 224×76','LILLEHEM canapé 3 places',[2.24,0.76,0.73],'lh',[748,833,833],0,(g,it)=>ikLillehem(g,it,[1,2],true));
+  add=ikGroup('Canapés JÄTTEBO');
+  sofaType('ikJa1','JÄTTEBO module 1 place avec rangement 70×95','JÄTTEBO module 1 place',[0.7,0.95,0.71],'ja',[430,430,430,450,450,450,450,450,470,470],1,(g,it)=>ikJattebo(g,it,0.7,1,false));
+  sofaType('ikJa2','JÄTTEBO canapé modulaire 2 places 190×95','JÄTTEBO canapé 2 places',[1.9,0.95,0.71],'ja',[1220,1220,1220,1290,1290,1290,1290,1290,1350,1350],1,(g,it)=>ikJattebo(g,it,0.7,2,true));
+  sofaType('ikJa3','JÄTTEBO canapé modulable 3 places 240×95','JÄTTEBO canapé 3 places',[2.4,0.95,0.71],'ja',[1290,1290,1290,1390,1390,1390,1390,1390,1450,1450],1,(g,it)=>ikJattebo(g,it,0.95,2,true));
+  add=ikGroup('Canapés VIMLE');
+  sofaType('ikVi1','VIMLE fauteuil 101×98','VIMLE fauteuil',[1.01,0.98,0.83],'vi',[null,null,null,null,null,460,460,null,null,null,null,460,null,null,null],5,sofa(VIML,{W:1.01,ns:1,nb:1}));
+  sofaType('ikVi2','VIMLE canapé 2 places 171×98','VIMLE canapé 2 places',[1.71,0.98,0.83],'vi',[599,599,699,699,699,799,799,799,799,799,799,879,899,899,899],5,sofa(VIML,{W:1.71,ns:2,nb:2}));
+  sofaType('ikVi3','VIMLE canapé 3 places 241×98','VIMLE canapé 3 places',[2.41,0.98,0.83],'vi',[699,699,799,799,799,899,899,899,899,899,899,929,999,999,999],5,sofa(VIML,{W:2.41,ns:3,nb:3}));
+  add=ikGroup('Canapés SALTSJÖBADEN');
+  sofaType('ikSa1','SALTSJÖBADEN fauteuil 93×88','SALTSJÖBADEN fauteuil',[0.93,0.88,0.9],'sa',[329,329,349,349,399,449,449,449,449,449],3,sofa(SALT,{W:0.93,ns:1,nb:1}));
+  sofaType('ikSa2','SALTSJÖBADEN canapé 2 places 164×88','SALTSJÖBADEN canapé 2 places',[1.64,0.88,0.9],'sa',[399,399,449,449,549,599,599,599,599,599],3,sofa(SALT,{W:1.64,ns:2,nb:2}));
+  sofaType('ikSa3','SALTSJÖBADEN canapé 3 places 205×88','SALTSJÖBADEN canapé 3 places',[2.05,0.88,0.9],'sa',[499,499,549,549,649,679,699,699,699,699],3,sofa(SALT,{W:2.05,ns:2,nb:2}));
+  [[-1,'gauche','L'],[1,'droite','R']].forEach(c=>sofaType('ikSaC'+c[2],'SALTSJÖBADEN canapé 3 places avec méridienne à '+c[1]+' 233×132','SALTSJÖBADEN 3 pl. méridienne '+c[1],[2.33,1.32,0.9],'sa',[599,599,649,649,749,799,799,799,799,799],3,sofa(SALT,{W:2.33,ns:3,nb:3,ch:{s:c[0],cw:0.7,cd:1.32}})));
+  sofaType('ikSaF','SALTSJÖBADEN repose-pieds 71×63','SALTSJÖBADEN repose-pieds',[0.71,0.63,0.46],'sa',[129,129,149,149,199,229,229,229,229,229],3,(g,it)=>boxStool(g,it,0.71,0.63,0.46,0.16,'black',false));
+  add=ikGroup('Canapés LANDSKRONA');
+  sofaType('ikLa1','LANDSKRONA fauteuil 89×89','LANDSKRONA fauteuil',[0.89,0.89,0.78],'la',[499,499,499,499,null,null],2,sofa(LAND,{W:0.89,ns:1,nb:1}));
+  sofaType('ikLa2','LANDSKRONA canapé 2 places 164×89','LANDSKRONA canapé 2 places',[1.64,0.89,0.78],'la',[699,699,699,699,999,999],2,sofa(LAND,{W:1.64,ns:2,nb:2}));
+  sofaType('ikLa3','LANDSKRONA canapé 3 places 204×89','LANDSKRONA canapé 3 places',[2.04,0.89,0.78],'la',[799,799,799,799,1099,1099],2,sofa(LAND,{W:2.04,ns:2,nb:2}));
+  [[-1,'gauche','L'],[1,'droite','R']].forEach(c=>sofaType('ikLaC'+c[2],'LANDSKRONA canapé 3 places avec méridienne à '+c[1]+' 240×158','LANDSKRONA 3 pl. méridienne '+c[1],[2.4,1.58,0.78],'la',[1099,1099,1099,1099,null,null],2,sofa(LAND,{W:2.4,ns:3,nb:3,ch:{s:c[0],cw:0.72,cd:1.58}})));
+  sofaType('ikLaF','LANDSKRONA repose-pieds 77×65','LANDSKRONA repose-pieds',[0.77,0.65,0.44],'la',[199,199,199,199,249,249],2,(g,it)=>boxStool(g,it,0.77,0.65,0.44,0.15,'round',true));
 }
 
 /* ================= Autres fournisseurs : le nom porte la référence de la boutique ================= */
@@ -1387,11 +1471,14 @@ const IKEA_PRICE={
   ikMzFra:[269,'Gunnared beige/blanc'],ikMzFrw:[369,'Gunnared beige/blanc'],ikMzFrs:[179,'blanc'],ikMzFrr:[129,'blanc'],ikMzBooth:[499,'beige/blanc'],ikMzPlant:[329,'Gunnared beige','605.875.78'],ikEilif:null,
   ikLhSeat:[234,'Gunnared gris foncé, pieds bois'],ikLhChair:[349,'Vissle beige, pieds bois'],ikLh2:[499,'Vissle beige, pieds bois'],ikLh3:[833,'Gunnared gris foncé, pieds bois'],ikBorg:[129,'noir'],ikTonst:[199,'plaqué chêne','104.893.11'],
   leoWall:[269,'chêne huilé'],topLia:[2999.9,'noir, TVA à vérifier'],gxCoat:[29,'beige naturel']};
+Object.keys(TYPES).forEach(k=>{const t=TYPES[k];if(t.cov)IKEA_PRICE[k]=[Math.min.apply(null,t.cp.filter(p=>p!=null)),'selon la housse'];});
 const chf=v=>{const s=v.toFixed(2).split('.');return s[0].replace(/\B(?=(\d{3})+(?!\d))/g,'’')+'.'+s[1];};
 function budgetRows(){
-  const by={};items.forEach(it=>{if(Object.prototype.hasOwnProperty.call(IKEA_PRICE,it.t))by[it.t]=(by[it.t]||0)+1;});
-  return [].concat(...IKEA_CAT.map(c=>c.keys),SHOP_KEYS).filter(k=>by[k]).map(k=>{const p=IKEA_PRICE[k];
-    return{n:by[k],name:TYPES[k].name.replace(/^IKEA /,''),unit:p?p[0]:null,fin:p?p[1]+(p[2]?' · art. '+p[2]:''):'',sum:p?p[0]*by[k]:null};});
+  const by={},out=[];items.forEach(it=>{if(!Object.prototype.hasOwnProperty.call(IKEA_PRICE,it.t))return;const k=TYPES[it.t].cov?it.t+'|'+covOf(it):it.t;by[k]=(by[k]||0)+1;});
+  [].concat(...IKEA_CAT.map(c=>c.keys),SHOP_KEYS).forEach(k=>{const t=TYPES[k],name=t.name.replace(/^IKEA /,'');
+    if(t.cov)COVERS[t.cov].forEach((c,v)=>{const n=by[k+'|'+v],p=t.cp[v];if(n)out.push({n:n,name:name,unit:p,fin:'housse '+c[0],sum:p!=null?p*n:null});});
+    else if(by[k]){const p=IKEA_PRICE[k];out.push({n:by[k],name:name,unit:p?p[0]:null,fin:p?p[1]+(p[2]?' · art. '+p[2]:''):'',sum:p?p[0]*by[k]:null});}});
+  return out;
 }
 function budgetTotals(rows){let total=0,miss=0,count=0;rows.forEach(r=>{count+=r.n;if(r.sum!=null)total+=r.sum;else miss+=r.n;});return{total:total,miss:miss,count:count};}
 const budgetMiss=n=>n>1?n+' meubles sans prix relevé ne sont pas comptés dans le total.':'1 meuble sans prix relevé n\'est pas compté dans le total.';
@@ -1409,7 +1496,7 @@ $('#bud-copy').addEventListener('click',()=>{
   const rows=budgetRows(),t=budgetTotals(rows);
   const lines=rows.map(r=>r.n+' × '+r.name+(r.fin?' ('+r.fin+')':'')+' : '+(r.unit!=null?chf(r.unit)+(r.n>1?' pièce, soit '+chf(r.sum):''):'prix non relevé'));
   const txt='Bureaux à l\'étage, budget mobilier\n'+lines.join('\n')+'\nTotal : CHF '+chf(t.total)+' pour '+t.count+(t.count>1?' meubles':' meuble')+(t.miss?'\n'+budgetMiss(t.miss):'')
-    +'\nPrix relevés sur ikea.com/ch le 4 décembre 2026, sur leondo.ch et topregal.ch le 5, sur galaxus.ch le 9, hors promotions, livraison et montage.';
+    +'\nPrix relevés sur ikea.com/ch le 4 décembre 2026, sur leondo.ch et topregal.ch le 5, sur galaxus.ch et pour les canapés le 9, hors promotions, livraison et montage.';
   const done=ok=>{$('#bud-msg').textContent=ok?'Liste copiée.':'La copie automatique n\'a pas fonctionné : sélectionnez la liste ci-dessus pour la copier.';};
   try{navigator.clipboard.writeText(txt).then(()=>done(true),()=>done(false));}catch(e){done(false);}
 });
@@ -1640,16 +1727,17 @@ $('#rule-btn').addEventListener('click',()=>setRule(!rule));
 
 /* ================= Aménagement : éléments, sélection, déplacement ================= */
 const ITEM_STORE=STORE+'-meubles-v3', ITEM_STORE_V2=STORE+'-meubles-v2', ITEM_STORE_V1=STORE+'-meubles';
-/* disposition par défaut : variante « Baobab_1 » enregistrée le 5 décembre 2026 à 23 h 27 (8 postes assis-debout MITTZON équipés, salle de conférence pivotée, cabine acoustique, batteries près de l'escalier) */
-const DEFAULT_LAYOUT=[["ikMzS168",8.5,1.95,0],["ikMzS168",8.5,2.75,0],["ikMzS168",3.8,1.95,0],["ikMzS168",3.8,2.8,0],["ikMzS168",5.55,1.95,0],["ikMzS168",5.55,2.8,0],["ikMzScr90",4,4.9,0],["ikMzScr90",4.9,4.9,0],["ikMzScr90",5.8,4.9,0],["ikMzS168",5.2,5.75,270],["ikMzS168",4.4,5.75,270],["ikTrPed",7.65,2.7,0],["ikTrPed",7.65,2.15,180],["ikTrPed",6.4,2.7,0],["ikTrPed",6.4,2.15,180],["ikTrPed",2.95,2.65,0],["ikTrPed",2.95,2.1,180],["ikJarv",5.9,5.9,285],["ikJarv",8.5,3.4,195],["ikJarv",4.05,3.25,195],["ikJarv",5.4,3.2,195],["ikJarv",3.65,5.65,90],["ikJarv",8.45,1.15,15],["ikJarv",5.5,1.25,15],["ikJarv",4.1,1.35,15],["ikMzC68h",11.9,12.6,0],["ikLh3",11.65,8.65,0],["ikLh2",13.1,10.1,270],["ikBorg",11.7,9.8,0],["ikLhChair",10.1,9.7,90],["ikMzScr90",8.75,5.05,0],["plantPot",8.7,5.8,0],["ikTroll",12.25,12.05,0],["ikTroll",11.55,12.05,0],["ikTroll",12.25,13.15,0],["ikTroll",11.65,13.2,0],["rack",9,14.4,0,1.5],["rack",7.65,14.411,0,1.5],["rack",7.95,12.35,180,1.5],["rack",5.1,14.411,0,1.5],["rack",6.45,12.35,180,1.5],["rack",4.95,12.35,180,1.5],["rack",4.55,13.35,90,1.5],["ikMzScr90",4.65,2.85,270],["ikMzScr90",4.65,1.95,270],["ikGaSl",4.85,6.8,0],["reception",4.95,10.95,0],["ikTrSl75",9.95,7.45,180],["ikTrSl75",12.35,7.45,180],["ikTrSl75",11.55,7.45,180],["ikTrSl75",10.75,7.45,180],["ikMzC108",11.45,3.25,90],["ikMzC108",11.45,1.85,90],["ikGaSl",7.3,11.8,180],["ikTrPed",4.4,6.2,270],["ikTrPed",4.95,6.2,90],["ikIdPed",13.15,8.65,0],["ikGaSl",4.85,4.6,180],["ikGaSl",4.7,0.225,0],["ikGaCab",8.75,4.8,180],["ikLakt",12.4,3.4,285],["ikLakt",12.4,2.75,285],["ikLakt",12.35,2.1,285],["ikLakt",12.3,1.45,285],["ikLakt",10.5,1.55,105],["ikLakt",10.5,2.2,105],["ikLakt",10.55,2.85,105],["ikLakt",10.6,3.5,105],["luna21",2.7,11.9,0],["luna14",0.129,11.15,270],["sigen24",0.8,11.95,0],["sigen8",0.132,9.95,270],["ikGaCab",8.3,0.225,0],["scr32",4.988,5.75,90],["printer",10.792,7.495,180],["printer",11.696,7.495,180],["scr32",4.6,5.75,270],["scr32",8.5,2.55,0],["scr32",8.5,2.162,180],["scr32",5.759,2.162,180],["scr32",5.774,2.6,0],["scr32",3.8,2.162,180],["scr32",3.8,2.6,0],["ikMzPlant",9.3,8.35,270],["ikMzPlant",9.3,9.4,270],["ikMzDs165",3.8,2.39,180],["ikMzDs165",5.55,2.39,180],["topLia",13.094,5.8,270],["leoWall",12.919,7.95,0],["leoWall",11.7,7.95,0],["leoWall",10.45,7.95,0],["ikTrSl75",13.144,7.45,180],["ikMzDs165",8.5,2.39,180],["ikMzDs165",4.76,5.75,90]];
+/* disposition par défaut : aménagement relevé le 9 décembre 2026 à 18 h 25 (8 postes assis-debout MITTZON équipés, salle de conférence pivotée, cabine acoustique, tables hautes et tabourets DALFRED, batteries près de l'escalier) */
+const DEFAULT_LAYOUT=[["ikMzS168",8.5,1.95,0],["ikMzS168",8.5,2.75,0],["ikMzS168",3.8,1.95,0],["ikMzS168",3.8,2.8,0],["ikMzS168",5.55,1.95,0],["ikMzS168",5.55,2.8,0],["ikMzScr90",4,4.9,0],["ikMzScr90",4.9,4.9,0],["ikMzScr90",5.8,4.9,0],["ikMzS168",5.2,5.75,270],["ikMzS168",4.4,5.75,270],["ikTrPed",7.65,2.7,0],["ikTrPed",7.65,2.15,180],["ikTrPed",6.4,2.7,0],["ikTrPed",6.4,2.15,180],["ikTrPed",2.95,2.65,0],["ikTrPed",2.95,2.1,180],["ikJarv",5.9,5.9,285],["ikJarv",8.5,3.4,195],["ikJarv",4.05,3.25,195],["ikJarv",5.4,3.2,195],["ikJarv",3.65,5.65,90],["ikJarv",8.45,1.15,15],["ikJarv",5.5,1.25,15],["ikJarv",4.1,1.35,15],["ikMzC68h",11.95,12.45,0],["ikLh3",11.65,8.65,0],["ikLh2",13.1,10.1,270],["ikLhChair",10.1,9.7,90],["ikMzScr90",8.75,5.05,0],["plantPot",8.65,5.45,225],["rack",9,14.4,0,1.5],["rack",7.65,14.411,0,1.5],["rack",7.95,12.35,180,1.5],["rack",5.1,14.411,0,1.5],["rack",6.45,12.35,180,1.5],["rack",4.95,12.35,180,1.5],["rack",4.55,13.35,90,1.5],["ikMzScr90",4.65,2.85,270],["ikMzScr90",4.65,1.95,270],["ikGaSl",4.85,6.8,0],["reception",4.95,10.95,0],["ikTrSl75",9.95,7.45,180],["ikTrSl75",12.35,7.45,180],["ikTrSl75",11.55,7.45,180],["ikTrSl75",10.75,7.45,180],["ikMzC108",11.45,3.25,90],["ikMzC108",11.45,1.85,90],["ikGaSl",7.3,11.8,180],["ikTrPed",4.4,6.2,270],["ikTrPed",4.95,6.2,90],["ikIdPed",13.15,8.65,0],["ikGaSl",4.85,4.6,180],["ikGaSl",4.7,0.225,0],["ikGaCab",8.75,4.8,180],["ikLakt",12.4,3.4,285],["ikLakt",12.4,2.75,285],["ikLakt",12.35,2.1,285],["ikLakt",12.3,1.45,285],["ikLakt",10.5,1.55,105],["ikLakt",10.5,2.2,105],["ikLakt",10.55,2.85,105],["ikLakt",10.6,3.5,105],["luna21",2.7,11.9,0],["luna14",0.129,11.15,270],["sigen24",0.8,11.95,0],["sigen8",0.132,9.95,270],["ikGaCab",8.3,0.225,0],["scr32",4.988,5.75,90],["printer",10.792,7.495,180],["printer",11.696,7.495,180],["scr32",4.6,5.75,270],["scr32",8.5,2.55,0],["scr32",8.5,2.162,180],["scr32",5.759,2.162,180],["scr32",5.774,2.6,0],["scr32",3.8,2.162,180],["scr32",3.8,2.6,0],["ikMzPlant",9.3,8.35,270],["ikMzPlant",9.3,9.4,270],["ikMzDs165",3.8,2.39,180],["ikMzDs165",5.55,2.39,180],["topLia",13.094,5.8,270],["leoWall",12.919,7.95,0],["leoWall",11.7,7.95,0],["leoWall",10.45,7.95,0],["ikTrSl75",13.144,7.45,180],["ikMzDs165",8.5,2.39,180],["ikMzDs165",4.76,5.75,90],["ikMzC68h",8.35,8.85,0],["gxCoat",2.4,8.25,330],["ikDalf",12.35,11.95,0],["ikDalf",8.75,8.25,0],["ikDalf",8.7,9.4,0],["ikDalf",8.05,9.4,0],["ikDalf",8.15,8.25,0],["ikDalf",11.75,11.95,0],["ikDalf",12.35,13.2,0],["ikDalf",11.65,13.15,0],["ikTonst",11.7,10.1,0],["ikDalf",11.15,12.55,0],["ikDalf",12.9,12.5,0]];
 /* table et chaises de conférence de la première maquette, pour la reprise des dispositions enregistrées à l'époque */
 const LEGACY_CONF=[["confTable",11.0,2.2,0],["meetChair",10.437,1.23,0],["meetChair",10.975,1.23,0],["meetChair",11.587,1.23,0],["meetChair",12.1,1.2,0],["meetChair",10.458,2.947,180],["meetChair",10.996,2.947,180],["meetChair",11.608,2.947,180],["meetChair",12.273,2.947,180]];
-function defaultItems(){return DEFAULT_LAYOUT.map((a,i)=>{const it={id:i+1,t:a[0],x:a[1],z:a[2],r:a[3]};if(a[4])it.len=a[4];return it;});}
+function defaultItems(){return DEFAULT_LAYOUT.map((a,i)=>{const it={id:i+1,t:a[0],x:a[1],z:a[2],r:a[3]};if(a[4])it.len=a[4];if(a[5]!=null)it.v=a[5];return it;});}
 function cleanItems(arr){
   if(!Array.isArray(arr))return null;const out=[],seen={};let auto=0;
   arr.slice(0,400).forEach(a=>{if(!a||typeof a!=='object'||!Object.prototype.hasOwnProperty.call(TYPES,a.t))return;const x=+a.x,z=+a.z,r=+a.r;if(!isFinite(x)||!isFinite(z)||!isFinite(r))return;
     const it={id:0,t:a.t,x:Math.round(clamp(x,-0.5,W+0.5)*1000)/1000,z:Math.round(clamp(z,-0.5,D+0.5)*1000)/1000,r:((Math.round(r)%360)+360)%360};
     if(a.t==='rack'){const l=+a.len;it.len=isFinite(l)?clamp(l,0.8,3.2):1.5;}
+    if(TYPES[a.t].cov&&Number.isInteger(a.v)&&a.v>=0&&a.v<TYPES[a.t].cp.length&&TYPES[a.t].cp[a.v]!=null)it.v=a.v;
     if(Number.isInteger(a.id)&&a.id>0&&a.id<1e6&&!seen[a.id]){it.id=a.id;seen[a.id]=1;auto=Math.max(auto,a.id);}out.push(it);});
   out.forEach(it=>{if(!it.id)it.id=++auto;});return out;
 }
@@ -1774,6 +1862,17 @@ function updateEditBar(){
   const list=selItems(),n=list.length,pb=$('#ed-paste');editBar.hidden=!(edit&&(n||clip.length));
   $('#edit-name').textContent=n===1?TYPES[list[0].t].name:n?n+' éléments':'Presse-papiers';
   $('#ed-selbtns').hidden=!n;pb.hidden=!clip.length;pb.textContent=clip.length>1?'Coller ('+clip.length+')':'Coller';
+  /* housses : proposées quand les canapés sélectionnés sont d'une même série */
+  const cs=list.filter(i=>TYPES[i.t].cov),ser=cs.length&&cs.every(i=>TYPES[i.t].cov===TYPES[cs[0].t].cov)?TYPES[cs[0].t].cov:null;$('#ed-cov').hidden=!ser;
+  if(ser){const sw=$('#ed-covsw'),cur=cs.every(i=>covOf(i)===covOf(cs[0]))?covOf(cs[0]):-1,one=cs.every(i=>i.t===cs[0].t);sw.textContent='';
+    COVERS[ser].forEach((c,v)=>{if(!cs.every(i=>TYPES[i.t].cp[v]!=null))return;const b=document.createElement('button');b.type='button';b.className='sw';b.style.background=c[1];
+      b.title=c[0]+(one?' · CHF '+chf(TYPES[cs[0].t].cp[v]):'');b.setAttribute('aria-label','Housse '+c[0]);b.setAttribute('aria-pressed',String(v===cur));b.addEventListener('click',()=>setCover(v));sw.appendChild(b);});
+    $('#ed-covname').textContent=cur>=0?'Housse : '+COVERS[ser][cur][0]+(one?' · CHF '+chf(TYPES[cs[0].t].cp[cur]):''):'Housse : plusieurs';}
+}
+const lastCov={};
+function setCover(v){
+  const list=selItems().filter(i=>TYPES[i.t].cov&&TYPES[i.t].cp[v]!=null);if(!list.length)return;pushUndo();
+  list.forEach(i=>{i.v=v;});lastCov[TYPES[list[0].t].cov]=v;const ids=Array.from(sel);rebuildItems();setSel(ids);saveItems();
 }
 function setSel(ids){sel.clear();ids.forEach(id=>{if(itemObj.has(id))sel.add(id);});itemObj.forEach((g,k)=>{g.userData.sel.visible=sel.has(k);});updateEditBar();invalidate();}
 function toggleSel(id){const ids=Array.from(sel),i=ids.indexOf(id);if(i>=0)ids.splice(i,1);else ids.push(id);setSel(ids);}
@@ -1829,6 +1928,7 @@ function addItem(t){
   x=clamp(Math.round(x*20)/20,0.6,W-0.6);z=clamp(Math.round(z*20)/20,0.6,D-0.6);
   while(items.some(i=>Math.abs(i.x-x)<0.05&&Math.abs(i.z-z)<0.05)){x+=0.3;z+=0.3;}
   const it={id:nextId++,t:t,x:x,z:z,r:0};if(t==='rack')it.len=1.5;
+  if(TYPES[t].cov&&lastCov[TYPES[t].cov]!=null&&TYPES[t].cp[lastCov[TYPES[t].cov]]!=null)it.v=lastCov[TYPES[t].cov];   /* dernière housse choisie dans la série */
   items.push(it);buildItem(it);clampItem(it);placeItem(it);applyExtras();saveItems();if(!edit)setEdit(true);select(it.id);
 }
 function removeSel(){
@@ -1839,11 +1939,11 @@ function removeSel(){
 const turn=(r,d)=>(((r+d)%360)+360)%360;
 /* copies décalées de off mètres, sélectionnées à la place des originaux */
 function addCopies(src,off){
-  const ids=[];src.forEach(c=>{if(!Object.prototype.hasOwnProperty.call(TYPES,c.t)||items.length>=400)return;const it={id:nextId++,t:c.t,x:c.x+off,z:c.z+off,r:c.r};if(c.len)it.len=c.len;items.push(it);buildItem(it);ids.push(it.id);});
+  const ids=[];src.forEach(c=>{if(!Object.prototype.hasOwnProperty.call(TYPES,c.t)||items.length>=400)return;const it={id:nextId++,t:c.t,x:c.x+off,z:c.z+off,r:c.r};if(c.len)it.len=c.len;if(c.v!=null)it.v=c.v;items.push(it);buildItem(it);ids.push(it.id);});
   moveGroup(ids,id=>{const it=byId(id);return[it.x,it.z];});applyExtras();saveItems();setSel(ids);
 }
 function dupSel(){const list=withRiders(selItems());if(!list.length)return;pushUndo();addCopies(list,0.4);}
-function copySel(){const list=withRiders(selItems());if(!list.length)return false;clip=list.map(c=>{const o={t:c.t,x:c.x,z:c.z,r:c.r};if(c.len)o.len=c.len;return o;});clipN=0;updateEditBar();return true;}
+function copySel(){const list=withRiders(selItems());if(!list.length)return false;clip=list.map(c=>{const o={t:c.t,x:c.x,z:c.z,r:c.r};if(c.len)o.len=c.len;if(c.v!=null)o.v=c.v;return o;});clipN=0;updateEditBar();return true;}
 function cutSel(){if(!copySel())return;clipN=-1;removeSel();}   /* le premier collage après un couper revient à la place d'origine */
 function pasteClip(){if(!clip.length)return;pushUndo();clipN++;if(!edit)setEdit(true);addCopies(clip,0.5*clipN);}
 /* un meuble tourne sur lui-même ; plusieurs meubles tournent d'un bloc autour de leur centre commun */
@@ -1884,14 +1984,14 @@ function editKey(e){
 let framed=true;try{framed=window.self!==window.top;}catch(e){}
 function encodeConfig(){
   const c={};COLOR_KEYS.forEach(k=>{c[k]=state[k];});
-  const o={v:1,c:c,p:state.floorPattern,g:state.glass,h:state.deskHigh?1:0,i:items.map(it=>{const a=[it.t,it.x,it.z,it.r];if(it.len)a.push(it.len);return a;})};
+  const o={v:1,c:c,p:state.floorPattern,g:state.glass,h:state.deskHigh?1:0,i:items.map(it=>{const a=[it.t,it.x,it.z,it.r];if(it.len||it.v!=null)a.push(it.len||0);if(it.v!=null)a.push(it.v);return a;})};
   if(state.confRot)o.cr=1;
   return btoa(JSON.stringify(o)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 function decodeConfig(txt){
   let s=String(txt||'').trim();const k=s.indexOf('#c=');if(k>=0)s=s.slice(k+3);s=s.replace(/\s+/g,'').replace(/-/g,'+').replace(/_/g,'/');
   const o=JSON.parse(atob(s));if(!o||typeof o!=='object'||!Array.isArray(o.i))throw new Error('format');
-  return{o:o,items:cleanItems(o.i.map(a=>Array.isArray(a)?{t:a[0],x:a[1],z:a[2],r:a[3],len:a[4]}:null))};
+  return{o:o,items:cleanItems(o.i.map(a=>Array.isArray(a)?{t:a[0],x:a[1],z:a[2],r:a[3],len:a[4],v:a[5]}:null))};
 }
 function loadConfig(d,withColors){
   const o=d.o;
@@ -1918,7 +2018,7 @@ document.addEventListener('keydown',e=>{if(!edit||e.target===canvas||e.defaultPr
  [MOD+'+C, '+MOD+'+X, '+MOD+'+V','copier, couper, coller'],[MOD+'+D','dupliquer'],['Suppr','supprimer'],['R, Maj+R','tourner de 15°'],['Flèches','déplacer de 5 cm, de 25 cm avec Maj'],
  [MOD+'+Z, '+MOD+'+Maj+Z','annuler, rétablir']].forEach(k=>{const li=document.createElement('li'),b=document.createElement('b');b.textContent=k[0];li.appendChild(b);li.appendChild(document.createTextNode(' : '+k[1]));$('#keys-list').appendChild(li);});
 const chipRow=keys=>{const row=document.createElement('div');row.className='chips';
-  keys.forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=TYPES[t].chip||TYPES[t].name;if(TYPES[t].chip)b.title=TYPES[t].name+(IKEA_PRICE[t]?' · CHF '+chf(IKEA_PRICE[t][0]):'');if(TYPES[t].onTop){b.dataset.pose=t;b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>startPose(t));}else b.addEventListener('click',()=>addItem(t));row.appendChild(b);});return row;};
+  keys.forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=TYPES[t].chip||TYPES[t].name;if(TYPES[t].chip)b.title=TYPES[t].name+(IKEA_PRICE[t]?(TYPES[t].cov?' · dès CHF ':' · CHF ')+chf(IKEA_PRICE[t][0]):'');if(TYPES[t].onTop){b.dataset.pose=t;b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>startPose(t));}else b.addEventListener('click',()=>addItem(t));row.appendChild(b);});return row;};
 [['Postes de travail',['desk','chair','pedestal']],['Réunion et accueil',['confTable','meetChair','reception','printerUnit']],['Rangement',['lowCabinet','tallCabinet','rack']],
  ['Détente',['sofa','sofa2','coffeeTable','highTable','stool','acousticScreen','planter','plantPot','babyfoot','arcade']],
  ['Énergie solaire',['luna7','luna14','luna21','sigen8','sigen16','sigen24','inverter']]].forEach(c=>{
