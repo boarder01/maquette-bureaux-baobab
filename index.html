@@ -901,7 +901,7 @@ const absolute=(ox,oz,fn)=>(q,it)=>{const a=new T.Group();fn(a,it);a.position.se
 const P={tx0:X(1246.5),tx1:X(1522.5),tz0:Z(178),tz1:Z(282.5),cx0:X(745.5),cx1:X(790.5),cz0:Z(977.5),cz1:Z(1175.5),dx1:X(885.5),dz1:Z(1147.5),lx0:X(790.5),lx1:X(1001.5)-0.01,
   ux0:X(1001.5),ux1:X(1081.5),ux2:X(1153.5),ux3:X(1173),uz0:Z(1100.5),ax0:X(1567.5),ax1:W-0.005,az0:Z(422.5)+0.01,az1:Z(622.5),bx0:X(1234.5),bx1:X(1258.5),bz0:Z(805),bz1:Z(988),
   sx0:X(1326.5),sx1:W-0.012,sz0:Z(800.5),szb:Z(824.5),szs:Z(892.5),sxe:X(1600.5),sxs:X(1538.5),sz1:Z(1012.5),kx0:X(1381.5),kx1:X(1442),kz0:Z(938.5),kz1:Z(985)};
-M('gameWood',{roughness:0.5,map:WOODS.oak.tex||(WOODS.oak.tex=woodTex(WOODS.oak))});M('paleWood',{roughness:0.55,map:WOODS.birch.tex||(WOODS.birch.tex=woodTex(WOODS.birch))});M('felt',{color:'#2e7d4f',roughness:0.9});M('teamA',{color:'#c2372b',roughness:0.5});M('teamB',{color:'#2a6aa8',roughness:0.5});
+M('gameWood',{roughness:0.5,map:WOODS.oak.tex||(WOODS.oak.tex=woodTex(WOODS.oak))});M('clothNavy',{color:'#26334a',roughness:0.95});M('clothCamel',{color:'#b28f62',roughness:0.95});M('clothGrey',{color:'#5d6269',roughness:0.95});M('clothDark',{color:'#15171a',roughness:0.9});M('paleWood',{roughness:0.55,map:WOODS.birch.tex||(WOODS.birch.tex=woodTex(WOODS.birch))});M('felt',{color:'#2e7d4f',roughness:0.9});M('teamA',{color:'#c2372b',roughness:0.5});M('teamB',{color:'#2a6aa8',roughness:0.5});
 M('arcade',{color:'#1c2026',roughness:0.6});M('arcadeSide',{color:'#2a5f96',roughness:0.55});M('arcadePanel',{color:'#2b3038',roughness:0.5});M('arcadeTrim',{color:'#f0c04a',roughness:0.5});
 mats.arcadeScreen=new T.MeshBasicMaterial({map:canvasTex(256,224,(c,w,h)=>{c.fillStyle='#070b18';c.fillRect(0,0,w,h);
   const cols=['#e5484d','#f0a13a','#f0d43a','#46b06a','#3aa0e6'];for(let r=0;r<5;r++)for(let k=0;k<9;k++){if((r*7+k*3)%11===0)continue;c.fillStyle=cols[r];c.fillRect(13+k*26,30+r*14,22,9);}
@@ -1216,6 +1216,19 @@ function ikLounge(g,n,back,arms){
     if(back)RB(g,SF,a+0.004,a+m-0.004,0.2,0.73,-hz-0.04,-hz+0.1,0.04);}
   if(arms)[-1,1].forEach(s=>RB(g,SF,s*(w/2-0.1),s*(w/2+0.04),0.2,0.73,-hz-0.04,hz,0.04));
 }
+function ikBarStool(g,it){   /* DALFRED : assise ronde de 30 cm en bouleau peint noir sur colonne à vis, quatre pieds en tube d'acier et repose-pieds circulaire, emprise 50 x 50 cm */
+  const K=mats.black,sh=0.7,q=new T.Group();q.rotation.y=hash(it?it.id:1)*1.57;g.add(q);
+  addCyl(q,K,0.15,0.146,0.034,0,sh-0.017,0,28);addCyl(q,K,0.06,0.06,0.012,0,sh-0.04,0,16);
+  addCyl(q,mats.steel,0.011,0.011,sh-0.046-0.42,0,(sh-0.046+0.42)/2,0,10);addCyl(q,K,0.04,0.05,0.07,0,0.42,0,14);
+  for(let i=0;i<4;i++){const pv=new T.Group();pv.rotation.y=i*Math.PI/2+Math.PI/4;q.add(pv);addCyl(pv,K,0.011,0.011,0.47,0.145,0.21,0,8).rotation.z=0.4636;addCyl(pv,K,0.016,0.016,0.008,0.25,0.004,0,8);}
+  const ring=new T.Mesh(ringGeoS,K);ring.rotation.x=Math.PI/2;ring.position.y=0.2;ring.castShadow=true;q.add(ring);
+}
+function ikTonstad(g){   /* TONSTAD : table basse 84 x 82 x 35 cm, caisson de 15 cm à deux tiroirs (un par côté, façades côté +Z et -Z), 20 cm de vide dessous */
+  const WD=mats.loungeTop,hx=0.42,hz=0.41;
+  B(g,WD,-hx,hx,0.2,0.35,-hz+0.004,hz-0.004);B(g,WD,-hx,hx,0.33,0.35,-hz,hz);
+  [-1,1].forEach(k=>{B(g,mats.black,-hx+0.012,hx-0.012,0.212,0.326,k*(hz-0.004),k*(hz-0.002),{noCast:true});B(g,WD,-hx+0.018,hx-0.018,0.218,0.32,k*(hz-0.002),k*hz,{noCast:true});});
+  corners(hx-0.06,hz-0.06).forEach(c=>B(g,WD,c[0]-0.024,c[0]+0.024,0,0.2,c[1]-0.024,c[1]+0.024));
+}
 function ikRoundCoffee(g){   /* table basse ronde de 70 cm */
   addCyl(g,mats.loungeTop,0.35,0.35,0.03,0,0.405,0,48);addCyl(g,mats.loungeTop,0.3,0.3,0.02,0,0.13,0,48);
   for(let i=0;i<3;i++){const a=i*2*Math.PI/3;addCyl(g,mats.black,0.014,0.014,0.39,Math.sin(a)*0.29,0.195,Math.cos(a)*0.29,8);}
@@ -1252,6 +1265,7 @@ function ikRoundCoffee(g){   /* table basse ronde de 70 cm */
   add('ikToss','TOSSBERG / LÅNGFJÄLL chaise de conférence','TOSSBERG / LÅNGFJÄLL',null,(g,it)=>{place(g,ikLegChair({sw:0.5,sd:0.45,back:0.36}),0,0,(hash(it.id)-0.5)*0.25);});
   add('ikLakt','LÄKTARE chaise de conférence','LÄKTARE',null,(g,it)=>{place(g,ikLegChair({sw:0.46,sd:0.44,back:0.34,sh:0.47}),0,0,(hash(it.id)-0.5)*0.25);});
   add('ikLid','LIDKULLEN tabouret assis/debout','LIDKULLEN',null,g=>ikPerch(g));
+  add('ikDalf','DALFRED tabouret de bar 63-74 cm','DALFRED tabouret de bar',null,(g,it)=>ikBarStool(g,it));
   add('ikTroll','TROLLBERGET tabouret assis/debout','TROLLBERGET',null,(g,it)=>{place(g,ikChair({back:0,sh:0.64,sw:0.42,sd:0.38}),0,0,hash(it.id)*6.28);});
 
   add=ikGroup('Caissons et rangements');
@@ -1284,6 +1298,7 @@ function ikRoundCoffee(g){   /* table basse ronde de 70 cm */
   add('ikLh2','LILLEHEM canapé 2 places 152×76','LILLEHEM canapé 2 places',[1.52,0.76,0.73],g=>ikLounge(g,2,true,true));
   add('ikLh3','LILLEHEM canapé 3 places 224×76','LILLEHEM canapé 3 places',[2.24,0.76,0.73],g=>ikLounge(g,3,true,true));
   add('ikBorg','BORGEBY table basse Ø70','BORGEBY table basse Ø70',[0.7,0.7,0.42],g=>ikRoundCoffee(g));
+  add('ikTonst','TONSTAD table basse à tiroirs 84×82','TONSTAD table basse 84×82',[0.84,0.82,0.35],g=>ikTonstad(g));
 }
 
 /* ================= Autres fournisseurs : le nom porte la référence de la boutique ================= */
@@ -1310,14 +1325,24 @@ function phoneBooth(g){   /* cabine acoustique 1 personne 100 x 90 x 235 cm : po
   const ring=new T.Mesh(ringGeoS,mats.steel);ring.rotation.x=Math.PI/2;ring.position.set(0,a+0.21,0.03);g.add(ring);
   B(g,mats.white,-0.3,0.3,b-0.006,b,-0.25,0.25,{noCast:true});
 }
-function coatStand(g){   /* portemanteau sur pied 30 x 30 x 175 cm, bois clair : socle carré, mât, deux étages de quatre patères décalés d'un huitième de tour */
-  const WD=mats.paleWood;
+function garment(par,o){   /* vêtement suspendu par le col : corps de révolution aplati, deux manches, col et fermeture ; o = {len, wide, mat} */
+  const len=o.len,wd=o.wide||1,sl=Math.min(0.5,len*0.6),g=new T.Group();
+  const body=new T.Mesh(cached('garm'+len+'|'+wd,()=>new T.LatheGeometry([[0,-len],[0.15*wd,-len],[0.168*wd,-len+0.02],[0.16*wd,-len*0.62],[0.152*wd,-0.22],[0.125*wd,-0.1],[0.055,-0.025],[0.02,0],[0,0]].map(p=>new T.Vector2(p[0],p[1])),20)),o.mat);
+  body.scale.x=0.4;body.castShadow=true;body.receiveShadow=true;g.add(body);
+  [-1,1].forEach(k=>{const m=new T.Mesh(cached('sleeve'+sl,()=>new T.CapsuleGeometry(0.04,sl,4,10)),o.mat);m.scale.x=0.7;m.position.set(0.01,-0.16-sl/2,k*0.142*wd);m.rotation.x=k*0.05;m.castShadow=true;g.add(m);});
+  addCyl(g,mats.clothDark,0.03,0.044,0.035,0,-0.012,0,12).scale.x=0.55;
+  addBox(g,mats.clothDark,0.004,len-0.24,0.008,0.4*0.166*wd,-0.2-(len-0.24)/2,0);
+  par.add(g);return g;
+}
+function coatStand(g,it){   /* portemanteau sur pied 30 x 30 x 175 cm, bois clair : socle carré, mât, deux étages de quatre patères décalés d'un huitième de tour ; un manteau et deux vestes (accessoires) */
+  const WD=mats.paleWood,wear=new T.Group(),k0=Math.floor(hash(it?it.id:1)*4);wear.userData.extra=true;g.add(wear);
+  [[0,{len:1.05,wide:1.05,mat:mats.clothCamel}],[1,{len:0.7,wide:0.92,mat:mats.clothGrey}],[2,{len:0.76,mat:mats.clothNavy}]].forEach(c=>{const pv=new T.Group();pv.position.y=1.6;pv.rotation.y=(c[0]+k0)*Math.PI/2;wear.add(pv);garment(pv,c[1]).position.set(0.097,0.078,0);});
   addRB(g,WD,0.3,0.032,0.3,0,0.016,0,0.012);addCyl(g,WD,0.021,0.021,1.7,0,0.882,0,14);addCyl(g,WD,0.027,0.021,0.018,0,1.741,0,14);
   [[1.6,0],[1.3,Math.PI/4]].forEach(lv=>{for(let i=0;i<4;i++){const pv=new T.Group();pv.position.y=lv[0];pv.rotation.y=lv[1]+i*Math.PI/2;g.add(pv);
     const hk=addCyl(pv,WD,0.011,0.013,0.15,0.019+0.0482,0.0575,0,10);hk.rotation.z=-0.7;
     const tip=new T.Mesh(sphereGeo,WD);tip.scale.setScalar(0.5);tip.position.set(0.019+0.0966,0.1147,0);tip.castShadow=true;pv.add(tip);}});
 }
-TYPES.gxCoat={name:'Portemanteau sur pied Songmics, bois naturel 30×30×175 · galaxus.ch réf. 49580594',chip:'Portemanteau Songmics',dim:[0.3,0.3,1.75],build:g=>coatStand(g)};
+TYPES.gxCoat={name:'Portemanteau sur pied Songmics, bois naturel 30×30×175 · galaxus.ch réf. 49580594',chip:'Portemanteau Songmics',dim:[0.3,0.3,1.75],build:(g,it)=>coatStand(g,it)};
 TYPES.leoWall={name:'Cloison acoustique à lamelles, chêne huilé 125×190 · leondo.ch réf. L5080006',chip:'Cloison à lamelles chêne 125×190',dim:[1.25,0.44,1.9],build:g=>slatWall(g)};
 TYPES.topLia={name:'Cabine acoustique LIA100, 1 personne, noire 100×90×235 · topregal.ch réf. 240827',chip:'Cabine acoustique LIA100',dim:[1.0,0.9,2.35],build:g=>phoneBooth(g)};
 const SHOP_KEYS=['leoWall','topLia','gxCoat'];
@@ -1354,13 +1379,13 @@ const IKEA_PRICE={
   ikMzC68:[189,'plaqué chêne/noir'],ikMzC108:[279,'blanc'],ikMzC68h:[199,'blanc'],ikMzC108h:[309,'blanc'],ikMzCr:[249,'plaqué noyer/noir'],ikMzFold:[269,''],ikMzLap:[199,''],
   ikJarv:[249,'Gunnared gris foncé'],ikMarkus:[199,'Vissle gris foncé, taille moyenne'],ikHatte:[249,'Gunnared beige/blanc'],ikFlint:[99.95,'beige'],
   ikLang:[219,'Gunnared beige/blanc'],ikLangA:[249,'Gunnared beige/blanc'],ikFjall:[249,'chêne blanchi/Gunnared beige'],ikToss:[219,'Gunnared beige/blanc'],
-  ikLakt:[69.95,'plaqué bouleau/blanc'],ikLid:[129,'Gunnared beige'],ikTroll:[169,'Glose noir'],
+  ikLakt:[69.95,'plaqué bouleau/blanc'],ikLid:[129,'Gunnared beige'],ikTroll:[169,'Glose noir'],ikDalf:[69.95,'noir','601.556.02'],
   ikTrPed:[99.95,'blanc'],ikGaPed:[199,'blanc'],ikIdPed:[199,'gris foncé'],ikTrSl75:[179,'blanc'],ikTrSl110:[199,'blanc'],ikTrSl180:[299,'blanc'],
   ikTrCab110:[169,'blanc','304.747.71'],ikTrCab173:[279,'blanc'],ikGaCab:[249,'blanc'],ikGaSl:[699,'blanc'],ikGaShelf:[179,'blanc'],ikGaDraw:[599,'plaqué frêne teinté noir'],
   ikGaFile:[349,'blanc'],ikIdCab:[399,'vert foncé'],ikIdTall:[329,'gris foncé'],ikBekant:[299,'maille/noir'],
   ikMzScr70:[199,'Gunnared beige'],ikMzScr90:[229,'Gunnared beige'],ikMzDs90:[129,'Gunnared beige'],ikMzDs165:[179,'Gunnared beige','705.282.15'],
   ikMzFra:[269,'Gunnared beige/blanc'],ikMzFrw:[369,'Gunnared beige/blanc'],ikMzFrs:[179,'blanc'],ikMzFrr:[129,'blanc'],ikMzBooth:[499,'beige/blanc'],ikMzPlant:[329,'Gunnared beige','605.875.78'],ikEilif:null,
-  ikLhSeat:[234,'Gunnared gris foncé, pieds bois'],ikLhChair:[349,'Vissle beige, pieds bois'],ikLh2:[499,'Vissle beige, pieds bois'],ikLh3:[833,'Gunnared gris foncé, pieds bois'],ikBorg:[129,'noir'],
+  ikLhSeat:[234,'Gunnared gris foncé, pieds bois'],ikLhChair:[349,'Vissle beige, pieds bois'],ikLh2:[499,'Vissle beige, pieds bois'],ikLh3:[833,'Gunnared gris foncé, pieds bois'],ikBorg:[129,'noir'],ikTonst:[199,'plaqué chêne','104.893.11'],
   leoWall:[269,'chêne huilé'],topLia:[2999.9,'noir, TVA à vérifier'],gxCoat:[29,'beige naturel']};
 const chf=v=>{const s=v.toFixed(2).split('.');return s[0].replace(/\B(?=(\d{3})+(?!\d))/g,'’')+'.'+s[1];};
 function budgetRows(){
@@ -1760,7 +1785,7 @@ function setEdit(on){
   $('#hint').textContent=on?HINT_EDIT:HINTS[mode];updateEditBar();invalidate();if(pose)setPose(on?pose:null);if(rule)ruleHint();
 }
 /* --- pose d'un objet sur un meuble : choisir l'objet dans le catalogue, puis cliquer le meuble --- */
-const SEAT_RE=/^(chair|meetChair|stool|ikJarv|ikMarkus|ikHatte|ikFlint|ikLang|ikLangA|ikFjall|ikToss|ikLakt|ikLid|ikTroll)$/;
+const SEAT_RE=/^(chair|meetChair|stool|ikJarv|ikMarkus|ikHatte|ikFlint|ikLang|ikLangA|ikFjall|ikToss|ikLakt|ikLid|ikTroll|ikDalf)$/;
 const POSE_IDLE='Choisir l\'objet, puis cliquer dans la maquette le meuble qui le reçoit.';
 function setPose(t){
   pose=t||null;canvas.classList.toggle('posing',!!pose);
